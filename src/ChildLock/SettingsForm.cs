@@ -212,7 +212,7 @@ internal sealed class SettingsForm : Form
         header.Controls.Add(names, 1, 0);
         header.Controls.Add(new Label
         {
-            Text = $"Version {Application.ProductVersion}\nby Pure Tech", AutoSize = true, Font = Theme.Small, ForeColor = Theme.DimText,
+            Text = $"Version {Application.ProductVersion}\nby Crisp Tech", AutoSize = true, Font = Theme.Small, ForeColor = Theme.DimText,
             TextAlign = ContentAlignment.MiddleRight, Anchor = AnchorStyles.Right, Margin = Padding.Empty,
         }, 2, 0);
         return header;

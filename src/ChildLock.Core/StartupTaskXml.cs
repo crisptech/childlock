@@ -20,7 +20,7 @@ public static class StartupTaskXml
         var doc = new XDocument(
             E("Task", new XAttribute("version", "1.2"),
                 E("RegistrationInfo",
-                    E("Author", "Pure Tech"),
+                    E("Author", "Crisp Tech"),
                     E("Description", "Starts ChildLock when you sign in.")),
                 E("Triggers",
                     E("LogonTrigger",

@@ -4,6 +4,8 @@ All notable changes to ChildLock are listed here. Versions follow [Semantic Vers
 
 ## Unreleased
 
+- Changed: Pure Tech is now Crisp Tech. The license, author details and about text name Crisp Tech, and links point to github.com/crisptech, where the project now lives (old links still forward). The tray library submodule (puretech-tray-dotnet) is fetched from its new address.
+
 ## 0.3.0 - 2026-11-15
 
 New look:

@@ -3,15 +3,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/puretechteam/childlock/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/puretechteam/childlock?color=0067c0"></a>
+  <a href="https://github.com/crisptech/childlock/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/crisptech/childlock?color=0067c0"></a>
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0067c0">
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512bd4">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-2ea043"></a>
-  <a href="https://github.com/puretechteam/childlock/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/puretechteam/childlock/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/crisptech/childlock/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/crisptech/childlock/actions/workflows/ci.yml/badge.svg"></a>
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/puretechteam/childlock/releases/latest">Download ChildLock.exe</a></b> (about 410 KB, no installer)
+  <b><a href="https://github.com/crisptech/childlock/releases/latest">Download ChildLock.exe</a></b> (about 410 KB, no installer)
 </p>
 
 # ChildLock
@@ -46,7 +46,7 @@ Made for:
 
 ## Install
 
-1. Download `ChildLock.exe` from the [latest release](https://github.com/puretechteam/childlock/releases/latest) and put it anywhere you like, for example `C:\Tools\ChildLock`.
+1. Download `ChildLock.exe` from the [latest release](https://github.com/crisptech/childlock/releases/latest) and put it anywhere you like, for example `C:\Tools\ChildLock`.
 2. Run it and click **Yes** at the Windows admin prompt. With admin rights ChildLock can also block input aimed at admin windows such as Task Manager; without them, Windows would let keys through to those windows. If you click **No**, ChildLock still runs (and stops asking); you can turn admin rights back on in Settings.
 3. A padlock appears in the notification area. On Windows 11 new icons start hidden behind the **^** arrow; drag it onto the taskbar to keep it visible.
 4. Optional: open **Settings** and turn on **Start at sign-in**. With admin rights this creates a Task Scheduler task, so it starts with admin rights at sign-in without asking every time. Without admin rights it uses the normal per-user startup entry instead.
@@ -163,10 +163,10 @@ None are needed for normal use.
 
 ## Building from source
 
-Needs the .NET 10 SDK. The tray icon comes from [PureTech.Tray](https://github.com/puretechteam/puretech-tray-dotnet), included as a git submodule, so clone recursively:
+Needs the .NET 10 SDK. The tray icon comes from [PureTech.Tray](https://github.com/crisptech/puretech-tray-dotnet), included as a git submodule, so clone recursively:
 
 ```powershell
-git clone --recursive https://github.com/puretechteam/childlock
+git clone --recursive https://github.com/crisptech/childlock
 cd childlock
 dotnet build ChildLock.slnx
 dotnet test ChildLock.slnx
@@ -189,4 +189,4 @@ dotnet test ChildLock.slnx --filter Category!=Integration
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Made by Pure Tech.
+MIT, see [LICENSE](LICENSE). Made by Crisp Tech.
