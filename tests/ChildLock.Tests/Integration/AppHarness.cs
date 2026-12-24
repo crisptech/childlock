@@ -61,10 +61,12 @@ internal sealed class AppHarness : IDisposable
         }
     }
 
+    /// <summary>The freshly built exe, or the one CHILDLOCK_TEST_EXE names (to compare with a released version).</summary>
     public static string ExePath
     {
         get
         {
+            if (Environment.GetEnvironmentVariable("CHILDLOCK_TEST_EXE") is { Length: > 0 } exe) return exe;
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "ChildLock.slnx"))) dir = dir.Parent;
             if (dir is null) throw new DirectoryNotFoundException("Repo root not found.");

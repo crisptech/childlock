@@ -25,6 +25,7 @@ internal sealed class TrayContext : ApplicationContext
     readonly HotkeyWindow _hotkeyWindow;
     readonly BadgeSet _badges = new();
     readonly CleaningOverlay _cleaning = new();
+    readonly TouchShield _touchShield = new();
     readonly TrayIcon _tray;
     readonly Rgba _readyIcon = IconFactory.TrayPixels(locked: false, paused: false);
     readonly Rgba _lockedIcon = IconFactory.TrayPixels(locked: true, paused: false);
@@ -138,8 +139,11 @@ internal sealed class TrayContext : ApplicationContext
                 if (!TryInstallHooks()) return;
                 _hooks.Stats.Reset();
                 SystemState.KeepAwake(true);
+                // Cleaning mode covers every screen itself, which stops touch the same way.
                 if (_machine.Mode == LockMode.Cleaning)
                     _cleaning.Show(_settings.CleaningAutoEndSeconds, CleaningHint());
+                else if (_machine.Mode.BlocksMouse())
+                    _touchShield.Show();
                 _badges.ShowLocked(_machine.Mode, visible: _settings.ShowBadge && _machine.Mode != LockMode.Cleaning);
                 StartWatchdog();
                 _wasLocked = true;
@@ -168,6 +172,7 @@ internal sealed class TrayContext : ApplicationContext
         SystemState.KeepAwake(false);
         _badges.Hide();
         _cleaning.Hide();
+        _touchShield.Hide();
     }
 
     /// <summary>
@@ -281,6 +286,7 @@ internal sealed class TrayContext : ApplicationContext
                 Diag.Log("rehook failed, keeping old hooks: " + e.Message);
             }
         }
+        _touchShield.EnsureTopmost();
         _cleaning.EnsureTopmost();
         _badges.EnsureTopmost();
     }
@@ -294,6 +300,7 @@ internal sealed class TrayContext : ApplicationContext
     void OnDisplaySettingsChanged(object? sender, EventArgs e) => Post(() =>
     {
         Diag.Log("displays changed");
+        _touchShield.Rebuild(); // before the badges, which belong on top of it
         _badges.Rebuild();
         _cleaning.Rebuild();
     });
@@ -546,6 +553,7 @@ internal sealed class TrayContext : ApplicationContext
         _settingsForm?.Close();
         _badges.Dispose();
         _cleaning.Dispose();
+        _touchShield.Dispose();
         _tray.Dispose();
         Diag.Log("exit");
         base.ExitThreadCore();

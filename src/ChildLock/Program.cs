@@ -8,7 +8,9 @@ internal static class Program
     [STAThread]
     static int Main(string[] args)
     {
-        var options = AppOptions.Parse(args);
+        var line = CommandLine.Parse(args);
+        if (line.Help || line.Errors.Count > 0) return ShowHelp(line);
+        var options = AppOptions.From(line);
 
         if (options.ExportIconPath is { } iconPath)
         {
@@ -35,6 +37,14 @@ internal static class Program
 
         // A restart with admin rights waits for the copy it replaces, so the two never hold the hotkey together.
         if (options.ReplacePid is { } pid) WaitForExit(pid);
+
+        // Up to 0.3.0 the instance name was different, so an older copy has to be looked for separately.
+        if (!options.CustomSettingsPath && IsRunning(AppOptions.LegacyMutexName))
+        {
+            MessageBox.Show("An older version of ChildLock is still running. Right-click its padlock in the notification area, choose Exit, then start this one again.",
+                "ChildLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 1;
+        }
 
         using var mutex = new Mutex(initiallyOwned: true, options.MutexName, out bool firstInstance);
         if (!firstInstance) return SignalRunningInstance(options);
@@ -68,6 +78,31 @@ internal static class Program
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
         Application.Run(new TrayContext(options, elevationDeclined: declined));
         return 0;
+    }
+
+    /// <summary>ChildLock has no console, so the option list and any mistakes go into a message box.</summary>
+    static int ShowHelp(CommandLine line)
+    {
+        ApplicationConfiguration.Initialize();
+        bool mistakes = line.Errors.Count > 0;
+        string text = mistakes ? string.Join("\n", line.Errors) + "\n\n" + CommandLine.HelpText : CommandLine.HelpText;
+        MessageBox.Show(text, mistakes ? "ChildLock didn't start" : "ChildLock options", MessageBoxButtons.OK,
+            mistakes ? MessageBoxIcon.Warning : MessageBoxIcon.None);
+        return mistakes ? 2 : 0;
+    }
+
+    public static bool IsRunning(string mutexName)
+    {
+        try
+        {
+            if (!Mutex.TryOpenExisting(mutexName, out var running)) return false;
+            running.Dispose();
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return true; // it exists, but belongs to a copy with more rights
+        }
     }
 
     static int SignalRunningInstance(AppOptions options)

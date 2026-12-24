@@ -18,7 +18,8 @@ internal static class StartupTask
     static string Schtasks => Path.Combine(Environment.SystemDirectory, "schtasks.exe");
 
     /// <summary>The program path started at sign-in, or null if nothing is set up.</summary>
-    public static string? RegisteredCommand() => TaskCommand() ?? RunKeyCommand();
+    public static string? RegisteredCommand() =>
+        TaskCommand(StartupTaskXml.TaskName) ?? TaskCommand(StartupTaskXml.LegacyTaskName) ?? RunKeyCommand();
 
     /// <summary>Returns null on success, otherwise an error to show.</summary>
     public static string? Enable(string exePath)
@@ -26,40 +27,77 @@ internal static class StartupTask
         if (!Elevation.IsElevated)
             return SetRunKey(exePath);
         string? error = EnableTask(exePath);
-        if (error is null) RemoveRunKey();
-        return error;
+        if (error is not null) return error;
+        RemoveRunKey();
+        if (TaskCommand(StartupTaskXml.LegacyTaskName) is not null) DeleteTask(StartupTaskXml.LegacyTaskName);
+        return null;
     }
 
     public static string? Disable()
     {
         RemoveRunKey();
-        if (TaskCommand() is null) return null;
-        var (code, output) = Run("/Delete", "/TN", StartupTaskXml.TaskName, "/F");
-        if (code == 0) return null;
-        return Elevation.IsElevated
-            ? "Couldn't remove the sign-in task: " + output.Trim()
-            : "The sign-in task was set up with admin rights, so removing it needs them too. Turn on \"Run as administrator\", or remove it from an admin prompt: schtasks /Delete /TN \"PureTech\\ChildLock\" /F";
+        string? error = null;
+        foreach (string name in new[] { StartupTaskXml.TaskName, StartupTaskXml.LegacyTaskName })
+        {
+            if (TaskCommand(name) is null || DeleteTask(name) is not { } output) continue;
+            error = Elevation.IsElevated
+                ? "Couldn't remove the sign-in task: " + output
+                : $"The sign-in task was set up with admin rights, so removing it needs them too. Turn on \"Run as administrator\", or remove it from an admin prompt: schtasks /Delete /TN \"{name}\" /F";
+        }
+        return error;
     }
 
-    /// <summary>If the exe moved, points sign-in at the new place. With admin rights, upgrades a Run entry to the task.</summary>
+    /// <summary>
+    /// If the exe moved, points sign-in at the new place. With admin rights, also turns a Run entry into the
+    /// task and moves a task from before 0.4.0 to its new name.
+    /// </summary>
     public static void Repair(string current)
     {
-        string? task = TaskCommand();
-        string? run = RunKeyCommand();
-        if (task is not null && !SamePath(task, current) && Elevation.IsElevated)
-            Diag.Log($"startup task repointed error={EnableTask(current) ?? "none"}");
-        if (run is not null && !Elevation.IsElevated && !SamePath(run, current))
-            Diag.Log($"run key repointed error={SetRunKey(current) ?? "none"}");
-        if (run is not null && Elevation.IsElevated)
-            Diag.Log($"run key upgraded to task error={Enable(current) ?? "none"}");
+        var plan = StartupRepair.Plan(TaskCommand(StartupTaskXml.TaskName), TaskCommand(StartupTaskXml.LegacyTaskName),
+            RunKeyCommand(), current, Elevation.IsElevated);
+        Diag.Log($"startup check {plan}");
+        if (plan.WriteRunEntry) Diag.Log($"run entry repointed error={SetRunKey(current) ?? "none"}");
+        if (plan.WriteTask)
+        {
+            string? error = EnableTask(current);
+            Diag.Log($"startup task written error={error ?? "none"}");
+            if (error is not null) return; // whatever starts ChildLock now stays in place
+        }
+        if (plan.DeleteRunEntry) RemoveRunKey();
+        if (plan.DeleteLegacyTask) Diag.Log($"old startup task removed error={DeleteTask(StartupTaskXml.LegacyTaskName) ?? "none"}");
     }
 
-    static bool SamePath(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-
-    static string? TaskCommand()
+    static string? TaskCommand(string name)
     {
-        var (code, output) = Run("/Query", "/TN", StartupTaskXml.TaskName, "/XML");
+        var (code, output) = Run("/Query", "/TN", name, "/XML");
         return code == 0 ? StartupTaskXml.ReadCommand(output) : null;
+    }
+
+    /// <summary>Returns null on success, otherwise what schtasks said.</summary>
+    static string? DeleteTask(string name)
+    {
+        var (code, output) = Run("/Delete", "/TN", name, "/F");
+        if (code != 0) return output.Trim();
+        RemoveEmptyTaskFolder(name[..name.IndexOf('\\')]);
+        return null;
+    }
+
+    /// <summary>schtasks can't remove folders. The old one may hold another app's tasks, so only an empty one goes.</summary>
+    static void RemoveEmptyTaskFolder(string folder)
+    {
+        try
+        {
+            dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", throwOnError: true)!)!;
+            service.Connect();
+            dynamic tasks = service.GetFolder("\\" + folder);
+            const int includeHidden = 1;
+            if (tasks.GetTasks(includeHidden).Count == 0 && tasks.GetFolders(0).Count == 0)
+                service.GetFolder("\\").DeleteFolder(folder, 0);
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or IOException or UnauthorizedAccessException)
+        {
+            Diag.Log("couldn't remove the empty task folder: " + e.Message);
+        }
     }
 
     static string? EnableTask(string exePath)

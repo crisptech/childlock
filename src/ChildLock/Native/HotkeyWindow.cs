@@ -10,7 +10,7 @@ namespace ChildLock.Native;
 internal sealed class HotkeyWindow : NativeWindow, IDisposable
 {
     const int HotkeyId = 1;
-    static readonly int ShowSettingsMessage = RegisterWindowMessage("PureTech.ChildLock.ShowSettings");
+    static readonly int ShowSettingsMessage = RegisterWindowMessage("CrispTech.ChildLock.ShowSettings");
     bool _registered;
 
     public event Action? Pressed;

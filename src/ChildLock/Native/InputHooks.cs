@@ -70,6 +70,7 @@ internal sealed class InputHooks : IDisposable
         [
             typeof(InputHooks), typeof(HookStats), typeof(InputGate), typeof(LockStateMachine), typeof(UnlockWordMatcher),
             typeof(HeldKeyTracker), typeof(HotkeyChordTracker), typeof(Hotkey),
+            typeof(TrayContext), // its event handlers also run inside the hook
         ];
         long start = Stopwatch.GetTimestamp();
         foreach (var type in types.SelectMany(t => t.GetNestedTypes(all).Prepend(t)))

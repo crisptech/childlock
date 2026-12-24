@@ -4,7 +4,17 @@ All notable changes to ChildLock are listed here. Versions follow [Semantic Vers
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-24
+
+- New: touchscreens and pens are blocked whenever the mouse is locked. Apps read those directly, so taps used to get past the lock: in the test, 0.3.0 let 1 of 1 finger taps and 1 of 1 pen taps through, and 0.4.0 lets none through. Tested with touch and pen input synthesized by Windows, not yet on a real touchscreen.
+- New: `--help` (also `-h` and `/?`) lists the command-line options.
+- Changed: a mistyped option, a missing value or an unknown theme is now reported, and ChildLock doesn't start. It used to ignore them, so `--setings x.json` quietly ran with your normal settings.
+- Changed: the sign-in task, the Start menu entry and the notification registration carry the Crisp Tech name. An existing install is moved over the first time 0.4.0 runs with admin rights; without them, the old sign-in task keeps working. Exit an older ChildLock before starting this one; it tells you if you forget.
 - Changed: Pure Tech is now Crisp Tech. The license, author details and about text name Crisp Tech, and links point to github.com/crisptech, where the project now lives (old links still forward). The tray library submodule (puretech-tray-dotnet) is fetched from its new address.
+
+- Fixed: more of the code that runs on a key press is compiled ahead of the first lock. In 6 runs each, the slowest input callback went from a median of 0.65 ms to 0.16 ms.
+
+Numbers (0.3.0 to 0.4.0, same PC, measured alternately): exe 421,353 to 445,417 bytes (+6%), start 280 to 253 ms, private memory 12.1 MB for both, no measurable CPU when idle. All 190 tests pass, 11 of them against the real exe with 0 key, mouse, touch or pen events leaking while locked.
 
 ## 0.3.0 - 2026-11-15
 

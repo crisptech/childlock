@@ -10,9 +10,8 @@ internal static class Uninstall
 {
     public static int Run(AppOptions options)
     {
-        if (Mutex.TryOpenExisting(options.MutexName, out var running))
+        if (Program.IsRunning(options.MutexName) || (!options.CustomSettingsPath && Program.IsRunning(AppOptions.LegacyMutexName)))
         {
-            running.Dispose();
             MessageBox.Show("ChildLock is still running. Right-click the padlock, choose Exit, then run the uninstall again.",
                 "Uninstall ChildLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return 1;
@@ -23,6 +22,7 @@ internal static class Uninstall
         try
         {
             ToastRegistration.Unregister(TrayIcon.AppId);
+            ToastRegistration.Unregister(TrayIcon.LegacyAppId);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

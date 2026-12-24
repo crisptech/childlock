@@ -4,9 +4,12 @@ using ChildLock.Core;
 
 namespace ChildLock;
 
-/// <summary>Command-line options. Normal use needs none of them.</summary>
+/// <summary>The parsed command line in the app's own terms. Normal use needs no options.</summary>
 internal sealed record AppOptions
 {
+    /// <summary>The instance name up to 0.3.0, to notice an older copy that is still running.</summary>
+    public const string LegacyMutexName = @"Local\PureTech.ChildLock";
+
     public string SettingsPath { get; init; } = SettingsStore.DefaultPath;
     public bool CustomSettingsPath { get; init; }
     public string? DiagPath { get; init; }
@@ -33,60 +36,30 @@ internal sealed record AppOptions
 
     /// <summary>One instance per settings file, so a test copy can run beside the real one.</summary>
     public string MutexName => CustomSettingsPath
-        ? @"Local\PureTech.ChildLock." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(SettingsPath).ToLowerInvariant())))[..16]
-        : @"Local\PureTech.ChildLock";
+        ? @"Local\CrispTech.ChildLock." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Path.GetFullPath(SettingsPath).ToLowerInvariant())))[..16]
+        : @"Local\CrispTech.ChildLock";
 
-    public static AppOptions Parse(string[] args)
+    public static AppOptions From(CommandLine line)
     {
-        var options = new AppOptions();
-        var passThrough = new List<string>();
-        for (int i = 0; i < args.Length; i++)
+        string settingsPath = line.SettingsPath ?? SettingsStore.DefaultPath;
+        return new AppOptions
         {
-            string? Next() => i + 1 < args.Length ? args[++i] : null;
-            switch (args[i].ToLowerInvariant())
+            SettingsPath = settingsPath,
+            CustomSettingsPath = line.SettingsPath is not null,
+            DiagPath = line.Diag ? Path.Combine(Path.GetDirectoryName(settingsPath)!, "diag.log") : null,
+            ExportIconPath = line.ExportIconPath,
+            ExportShotsPath = line.ExportShotsPath,
+            Preview = line.Preview,
+            Theme = line.Theme switch
             {
-                case "--settings" when Next() is { } path:
-                    options = options with { SettingsPath = Path.GetFullPath(path), CustomSettingsPath = true };
-                    passThrough.AddRange(["--settings", options.SettingsPath]);
-                    break;
-                case "--diag":
-                    options = options with { DiagPath = "" };
-                    passThrough.Add("--diag");
-                    break;
-                case "--theme" when Next() is { } theme:
-                    options = options with
-                    {
-                        Theme = theme.ToLowerInvariant() switch
-                        {
-                            "dark" => SystemColorMode.Dark,
-                            "light" => SystemColorMode.Classic,
-                            _ => SystemColorMode.System,
-                        },
-                    };
-                    passThrough.AddRange(["--theme", theme]);
-                    break;
-                case "--no-elevate":
-                    options = options with { NoElevate = true };
-                    break;
-                case "--uninstall":
-                    options = options with { Uninstall = true };
-                    break;
-                case "--replace" when Next() is { } pid && int.TryParse(pid, out int id):
-                    options = options with { ReplacePid = id };
-                    break;
-                case "--export-icon" when Next() is { } path:
-                    options = options with { ExportIconPath = path };
-                    break;
-                case "--export-shots" when Next() is { } path:
-                    options = options with { ExportShotsPath = path };
-                    break;
-                case "--preview" when Next() is { } window:
-                    options = options with { Preview = window.ToLowerInvariant() };
-                    break;
-            }
-        }
-        if (options.DiagPath == "")
-            options = options with { DiagPath = Path.Combine(Path.GetDirectoryName(options.SettingsPath)!, "diag.log") };
-        return options with { PassThrough = passThrough };
+                ThemeChoice.Dark => SystemColorMode.Dark,
+                ThemeChoice.Light => SystemColorMode.Classic,
+                _ => SystemColorMode.System,
+            },
+            NoElevate = line.NoElevate,
+            Uninstall = line.Uninstall,
+            ReplacePid = line.ReplacePid,
+            PassThrough = line.PassThrough,
+        };
     }
 }

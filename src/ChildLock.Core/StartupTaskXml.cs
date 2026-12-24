@@ -9,7 +9,10 @@ namespace ChildLock.Core;
 /// </summary>
 public static class StartupTaskXml
 {
-    public const string TaskName = @"PureTech\ChildLock";
+    public const string TaskName = @"CrispTech\ChildLock";
+
+    /// <summary>The task's name up to 0.3.0. Still read, and moved to the new name when possible.</summary>
+    public const string LegacyTaskName = @"PureTech\ChildLock";
 
     static readonly XNamespace Ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
 

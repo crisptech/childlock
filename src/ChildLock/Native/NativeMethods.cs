@@ -22,6 +22,17 @@ internal static class NativeMethods
     public const int WM_XBUTTONUP = 0x020C;
     public const int WM_MOUSEHWHEEL = 0x020E;
 
+    public const int WM_SETCURSOR = 0x0020;
+    public const int WM_MOUSEACTIVATE = 0x0021;
+    public const int WM_POINTERUPDATE = 0x0245;
+    public const int WM_POINTERDOWN = 0x0246;
+    public const int WM_POINTERUP = 0x0247;
+    public const int WM_POINTERACTIVATE = 0x024B;
+    public const int WM_POINTERWHEEL = 0x024E;
+    public const int WM_POINTERHWHEEL = 0x024F;
+    public const int MA_NOACTIVATEANDEAT = 4;
+    public const int PA_NOACTIVATE = 3;
+
     public const int MOD_NOREPEAT = 0x4000;
 
     public const int WS_EX_TOPMOST = 0x00000008;
@@ -153,6 +164,22 @@ internal static class NativeMethods
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool UpdateLayeredWindow(nint hWnd, nint hdcDst, ref POINT pptDst, ref SIZE psize, nint hdcSrc,
         ref POINT pptSrc, uint crKey, ref BLENDFUNCTION pblend, uint dwFlags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct CURSORINFO
+    {
+        public int cbSize;
+        public int flags;
+        public nint hCursor;
+        public POINT ptScreenPos;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static extern bool GetCursorInfo(ref CURSORINFO pci);
+
+    [DllImport("user32.dll")]
+    public static extern nint SetCursor(nint hCursor);
 
     [DllImport("user32.dll")]
     public static extern nint GetDC(nint hWnd);

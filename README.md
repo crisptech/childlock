@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/crisptech/childlock/releases/latest">Download ChildLock.exe</a></b> (about 410 KB, no installer)
+  <b><a href="https://github.com/crisptech/childlock/releases/latest">Download ChildLock.exe</a></b> (about 435 KB, no installer)
 </p>
 
 # ChildLock
@@ -26,7 +26,7 @@ Made for:
 
 ## Features
 
-- **Locks everything:** every key, including Win, Alt+Tab, Alt+F4, Ctrl+Esc, media keys and volume keys, plus the whole mouse or touchpad (movement, clicks and scrolling). The cursor stays frozen.
+- **Locks everything:** every key, including Win, Alt+Tab, Alt+F4, Ctrl+Esc, media keys and volume keys, plus the whole mouse or touchpad (movement, clicks and scrolling), touchscreen and pen. The cursor stays frozen.
 - **Or just half of it:** lock only the keyboard (let them click around a game) or only the mouse (so a video can't be paused by a stray click while you type).
 - **Unlock with a secret word or phrase:** just type it while locked (default `unlock`, but pick your own). Spaces are allowed, so `purple giraffe` works. Random key mashing won't hit a decent word: in a test of 1,000,000 random key presses `unlock` never unlocked.
 - **Or hold the hotkey:** hold the lock hotkey (Ctrl+Alt+L) for 3 seconds to unlock, without typing anything.
@@ -36,7 +36,7 @@ Made for:
 - **Three ways to lock:** a hotkey (default **Ctrl+Alt+L**), the tray menu, or automatically after a set number of idle minutes (off by default).
 - **Always a way out:** pressing Ctrl+Alt+Del, or Windows locking (Win+L), unlocks ChildLock too.
 - **Keep older kids out of Settings:** optionally ask for the unlock word before Settings, pausing or exiting.
-- **Small and light:** one exe of about 410 KB, no installer, and no measurable CPU when idle.
+- **Small and light:** one exe of about 435 KB, no installer, and no measurable CPU when idle.
 - **Follows your Windows light or dark theme**, tray menu included.
 
 ## Requirements
@@ -137,7 +137,7 @@ Changes apply when you press **Save**; **Cancel** or Esc discards them. Settings
 - **The power and sleep buttons.** Those are handled by Windows power settings, not by apps. To stop a kid turning the PC off, set the power button to "Do nothing" in Control Panel > Power Options > Choose what the power buttons do.
 - **Touchpad gestures (3 and 4 finger swipes).** Normal touchpad movement, taps and scrolling are blocked. Multi-finger gestures are handled inside Windows and have not been verified yet.
 - **Exclusive full-screen games.** Input is still blocked, but the badge may not show on top.
-- **Touchscreens and pens.** Not tested yet, and probably not fully blocked: apps that read touch input directly may still get taps.
+- **Some touchscreen gestures.** Taps and drags from a finger or a pen are blocked whenever the mouse is locked. That is tested with input synthesized by Windows, not yet on a real touchscreen. Swipes from the screen edges belong to Windows and may still open its panels. A keyboard-only lock leaves touch working, like the mouse.
 - **Ending ChildLock from Task Manager.** Someone at an unlocked PC can always end it there. The word prompt only protects the tray menu.
 - **Without admin rights**, input aimed at admin windows (Task Manager, an installer, an admin command prompt) still gets through.
 
@@ -153,7 +153,10 @@ None are needed for normal use.
 | `--diag` | Write a diagnostics log (`diag.log`, next to the settings file) with lock events and input-hook timing |
 | `--theme light\|dark\|system` | Force the settings window and tray menu theme instead of following Windows |
 | `--no-elevate` | Don't ask for admin rights this time |
+| `--help` | Show the list of options (also `-h` and `/?`) |
 | `--uninstall` | Remove the sign-in entry, the Start menu shortcut and toast registration, and optionally your settings. Exit ChildLock first |
+
+If an option is mistyped or misses its value, ChildLock says what is wrong and doesn't start.
 
 ## Uninstall
 
@@ -177,7 +180,7 @@ In an existing clone, run `git submodule update --init` first.
 
 Debug builds run as the normal user, so development needs no admin prompt. Release builds ask for admin rights at start. Override either way with `-p:ChildLockElevate=true` or `false`.
 
-Every push is built and unit-tested on Windows by GitHub Actions. Pushing a tag such as `v0.3.0` (matching `<Version>` in `Directory.Build.props`) publishes `ChildLock.exe` as a GitHub release with the matching CHANGELOG section as its notes.
+Every push is built and unit-tested on Windows by GitHub Actions. Pushing a tag such as `v0.4.0` (matching `<Version>` in `Directory.Build.props`) publishes `ChildLock.exe` as a GitHub release with the matching CHANGELOG section as its notes.
 
 The pictures in this README come from the app's own drawing code: `ChildLock.exe --export-shots <folder>` writes the badge, cleaning screen and icon images, and `--preview settings` (or `prompt`) opens just that window with default settings.
 

@@ -12,13 +12,18 @@ namespace ChildLock;
 /// </summary>
 internal sealed class TrayIcon : IDisposable
 {
-    public const string AppId = "PureTech.ChildLock";
+    public const string AppId = "CrispTech.ChildLock";
+
+    /// <summary>The app id up to 0.3.0. Its registration and Start menu shortcut are replaced by the new ones.</summary>
+    public const string LegacyAppId = "PureTech.ChildLock";
+    const string AppName = "ChildLock";
     const int MaxTooltip = 127;
 
     readonly Tray _tray;
     readonly BlockingCollection<Action> _work = [];
     readonly Thread _worker;
     readonly Lock _gate = new();
+    readonly string? _appIcon;
     Rgba? _icon;
     string? _tooltip;
     bool _flushQueued;
@@ -31,14 +36,24 @@ internal sealed class TrayIcon : IDisposable
         _tray = new Tray(icon, Clip(tooltip), menu)
         {
             AppId = AppId,
-            AppName = "ChildLock",
-            AppIcon = IconFactory.AppIconPath(iconFolder),
+            AppName = AppName,
+            AppIcon = _appIcon = IconFactory.AppIconPath(iconFolder),
             Theme = theme,
             OnClick = _ => { }, // a left click does nothing; the menu is on the right button
         };
         _tray.Start();
         _worker = new Thread(Work) { IsBackground = true, Name = "childlock-tray" };
         _worker.Start();
+        // First in the queue, so it is done before any toast registers the new id: a shortcut that still
+        // carries the old id would be refused. Copies with their own settings file leave the real one alone.
+        if (iconFolder is null) Enqueue(MoveRegistration);
+    }
+
+    void MoveRegistration()
+    {
+        if (!ToastRegistration.Unregister(LegacyAppId)) return;
+        ToastRegistration.Register(AppId, AppName, _appIcon);
+        Diag.Log("toast registration moved to " + AppId);
     }
 
     public void Update(Rgba? icon = null, string? tooltip = null)
@@ -81,7 +96,8 @@ internal sealed class TrayIcon : IDisposable
             {
                 call();
             }
-            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or IOException
+                                          or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
             {
                 Diag.Log("tray call failed: " + e.Message);
             }
