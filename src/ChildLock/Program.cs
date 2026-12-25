@@ -22,6 +22,9 @@ internal static class Program
         }
 
         ApplicationConfiguration.Initialize();
+        // Before SetColorMode: with another .NET app open that can handle window messages, and after that
+        // Windows Forms refuses to change the mode and ChildLock would crash at start.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.SetColorMode(options.Theme);
 
         if (options.ExportShotsPath is { } shotsPath)
@@ -75,7 +78,6 @@ internal static class Program
 
         // If anything goes wrong, log it and keep running. Should the process ever die,
         // Windows removes its hooks, so input always comes back.
-        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
         Application.ThreadException += (_, e) => Diag.Log("error: " + e.Exception);
 
         SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());

@@ -39,10 +39,16 @@ SetupIconFile=..\src\ChildLock\Assets\childlock.ico
 UninstallDisplayIcon={app}\ChildLock.exe
 UninstallDisplayName={#AppName}
 WizardStyle=modern dynamic
+; ChildLock.exe --export-shots writes this picture as icon-app-256.png.
+WizardSmallImageFile=setup-icon.png
+WizardSmallImageFileDynamicDark=setup-icon.png
 Compression=lzma2/max
 SolidCompression=yes
 OutputDir=..\publish
 OutputBaseFilename=ChildLock-Setup
+
+[Messages]
+ReadyLabel2b=ChildLock goes in the Program Files folder, where only an administrator can change it.%n%nClick Install to continue.
 
 [Files]
 Source: "{#Exe}"; DestDir: "{app}"; DestName: "ChildLock.exe"; Flags: ignoreversion

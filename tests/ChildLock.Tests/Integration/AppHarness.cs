@@ -17,12 +17,12 @@ internal sealed class AppHarness : IDisposable
 
     public string LogPath => Path.Combine(_dir, "diag.log");
 
-    public AppHarness(int countdownSeconds, string unlockWord = "unlock", string lockMode = "full", int holdSeconds = 3)
+    public AppHarness(int countdownSeconds, string unlockWord = "unlock", string lockMode = "full", int holdSeconds = 3, string hotkey = Hotkey, string? theme = null)
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(Path.Combine(_dir, "settings.json"), $$"""
             {
-              "lockHotkey": "{{Hotkey}}",
+              "lockHotkey": "{{hotkey}}",
               "unlockWord": "{{unlockWord}}",
               "countdownSeconds": {{countdownSeconds}},
               "idleLockMinutes": 0,
@@ -44,6 +44,11 @@ internal sealed class AppHarness : IDisposable
         info.ArgumentList.Add(Path.Combine(_dir, "settings.json"));
         info.ArgumentList.Add("--diag");
         info.ArgumentList.Add("--no-elevate"); // even a Release build must never show a UAC prompt here
+        if (theme is not null)
+        {
+            info.ArgumentList.Add("--theme");
+            info.ArgumentList.Add(theme);
+        }
         _process = Process.Start(info)!;
 
         try

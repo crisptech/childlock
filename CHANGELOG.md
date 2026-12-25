@@ -2,12 +2,13 @@
 
 All notable changes to ChildLock are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.6.0 - 2026-12-25
 
 - New: an installer, `ChildLock-Setup.exe`. It always uses `C:\Program Files\ChildLock`, where no other program can swap the exe that starts with admin rights, and adds ChildLock to the Start menu and to **Settings > Apps**. The portable `ChildLock.exe` is still there and works as before.
 - New: `--quit` closes the running ChildLock, for updates and scripts. It is refused while ChildLock is locked or counting down, and a program without admin rights can't use it on a copy that has them.
 - New: `--uninstall --quiet` cleans up without questions and keeps your settings.
 - New: the release notes list the SHA-256 of each file, and the README explains the Windows warning about unsigned downloads.
+- Fixed: in dark mode, ChildLock could crash at start while certain other .NET apps were open, which could leave it missing after sign-in. With a second copy open, 0.5.0 failed 5 of 5 starts; now 0 of 5.
 
 ## 0.5.0 - 2026-12-24
 

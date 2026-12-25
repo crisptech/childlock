@@ -10,6 +10,7 @@ namespace ChildLock.Tests.Integration;
 /// Skip them with: dotnet test --filter Category!=Integration
 /// </summary>
 [Trait("Category", "Integration")]
+[Collection("ChildLock.exe")]
 public sealed partial class LockIntegrationTests(ITestOutputHelper output)
 {
     // Function keys F13-F24 do nothing in almost every app, so a failed lock can't type into anything.
