@@ -23,15 +23,16 @@ jobs:
         run: |
           $manifest = "$PWD\packaging\winget"
           $exe = "$env:ProgramFiles\ChildLock\ChildLock.exe"
-          function Step([string]$name, [scriptblock]$run) {
+          function Step([string]$name, [scriptblock]$run, [int[]]$ok = @(0)) {
             "== $name"
             & $run
-            if ($LASTEXITCODE -ne 0) { throw "$name failed with exit code $LASTEXITCODE" }
+            if ($LASTEXITCODE -notin $ok) { throw "$name failed with exit code $LASTEXITCODE" }
           }
           $version = [regex]::Match((Get-Content "$manifest\CrispTech.ChildLock.yaml" -Raw), 'PackageVersion: (\S+)').Groups[1].Value
 
           Step 'winget version' { winget --version }
-          Step 'validate' { winget validate --manifest $manifest --disable-interactivity }
+          # 0x8A150028: valid, with warnings. GitHub's winget can be older than the newest manifest version.
+          Step 'validate' { winget validate --manifest $manifest --disable-interactivity } 0, 0x8A150028
           Step 'allow local manifests' { winget settings --enable LocalManifestFiles }
           Step 'install' { winget install --manifest $manifest --silent --accept-package-agreements --accept-source-agreements --disable-interactivity }
           $installed = (Get-Item $exe).VersionInfo.ProductVersion
