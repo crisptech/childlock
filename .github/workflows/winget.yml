@@ -5,7 +5,7 @@ name: winget
 on:
   push:
     paths:
-      - packaging/winget/**
+      - packaging/**
       - .github/workflows/winget.yml
   workflow_dispatch:
 
@@ -15,32 +15,17 @@ permissions:
 jobs:
   install:
     runs-on: windows-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
       - name: Validate, install, uninstall
         shell: pwsh
-        run: |
-          $manifest = "$PWD\packaging\winget"
-          $exe = "$env:ProgramFiles\ChildLock\ChildLock.exe"
-          function Step([string]$name, [scriptblock]$run, [int[]]$ok = @(0)) {
-            "== $name"
-            & $run
-            if ($LASTEXITCODE -notin $ok) { throw "$name failed with exit code $LASTEXITCODE" }
-          }
-          $version = [regex]::Match((Get-Content "$manifest\CrispTech.ChildLock.yaml" -Raw), 'PackageVersion: (\S+)').Groups[1].Value
+        run: ./packaging/test-winget.ps1
 
-          Step 'winget version' { winget --version }
-          # 0x8A150028: valid, with warnings. GitHub's winget can be older than the newest manifest version.
-          Step 'validate' { winget validate --manifest $manifest --disable-interactivity } 0, 0x8A150028
-          Step 'allow local manifests' { winget settings --enable LocalManifestFiles }
-          Step 'install' { winget install --manifest $manifest --silent --accept-package-agreements --accept-source-agreements --disable-interactivity }
-          $installed = (Get-Item $exe).VersionInfo.ProductVersion
-          if ($installed -ne $version) { throw "Installed $installed, expected $version" }
-          "installed $installed in $(Split-Path $exe)"
-          if (-not ((dotnet --list-runtimes) -match '^Microsoft\.WindowsDesktop\.App 10\.')) { throw 'The .NET 10 Desktop Runtime is missing' }
-          Step 'uninstall' { winget uninstall --manifest $manifest --silent --accept-source-agreements --disable-interactivity }
-          # The uninstaller finishes from a copy of itself, a moment after winget returns.
-          for ($i = 0; $i -lt 20 -and (Test-Path (Split-Path $exe)); $i++) { Start-Sleep -Milliseconds 500 }
-          if (Test-Path $exe) { throw 'ChildLock.exe is still there' }
-          'all steps passed'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: winget-pictures
+          path: winget-pictures
+          if-no-files-found: ignore
