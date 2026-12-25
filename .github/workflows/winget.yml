@@ -1,0 +1,45 @@
+name: winget
+
+# Installs and removes ChildLock with winget, from the manifest files in packaging/winget. They point at a
+# published release, so change them only after that release is out.
+on:
+  push:
+    paths:
+      - packaging/winget/**
+      - .github/workflows/winget.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Validate, install, uninstall
+        shell: pwsh
+        run: |
+          $manifest = "$PWD\packaging\winget"
+          $exe = "$env:ProgramFiles\ChildLock\ChildLock.exe"
+          function Step([string]$name, [scriptblock]$run) {
+            "== $name"
+            & $run
+            if ($LASTEXITCODE -ne 0) { throw "$name failed with exit code $LASTEXITCODE" }
+          }
+          $version = [regex]::Match((Get-Content "$manifest\CrispTech.ChildLock.yaml" -Raw), 'PackageVersion: (\S+)').Groups[1].Value
+
+          Step 'winget version' { winget --version }
+          Step 'validate' { winget validate --manifest $manifest --disable-interactivity }
+          Step 'allow local manifests' { winget settings --enable LocalManifestFiles }
+          Step 'install' { winget install --manifest $manifest --silent --accept-package-agreements --accept-source-agreements --disable-interactivity }
+          $installed = (Get-Item $exe).VersionInfo.ProductVersion
+          if ($installed -ne $version) { throw "Installed $installed, expected $version" }
+          "installed $installed in $(Split-Path $exe)"
+          if (-not ((dotnet --list-runtimes) -match '^Microsoft\.WindowsDesktop\.App 10\.')) { throw 'The .NET 10 Desktop Runtime is missing' }
+          Step 'uninstall' { winget uninstall --manifest $manifest --silent --accept-source-agreements --disable-interactivity }
+          # The uninstaller finishes from a copy of itself, a moment after winget returns.
+          for ($i = 0; $i -lt 20 -and (Test-Path (Split-Path $exe)); $i++) { Start-Sleep -Milliseconds 500 }
+          if (Test-Path $exe) { throw 'ChildLock.exe is still there' }
+          'all steps passed'
