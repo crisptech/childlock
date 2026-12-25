@@ -48,4 +48,5 @@ jobs:
           path: |
             publish/ChildLock.exe
             publish/ChildLock-Setup.exe
+            publish/setup-window.png
           if-no-files-found: error

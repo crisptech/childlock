@@ -38,19 +38,28 @@ function WaitUntil([scriptblock]$Condition, [int]$Seconds = 15) {
     return [bool](& $Condition)
 }
 
-# ChildLock's own settings: no first-run notice, and no admin prompt, which nobody could answer here.
+# No admin prompt, which nobody could answer here. The first-run notice stays on: it makes the portable copy's Start menu entry.
 New-Item -ItemType Directory (Split-Path $settings) -Force | Out-Null
-'{ "firstRunDone": true, "runAsAdmin": false, "soundEnabled": false }' | Set-Content $settings -Encoding utf8
+'{ "runAsAdmin": false, "soundEnabled": false }' | Set-Content $settings -Encoding utf8
+
+Write-Host '--- the setup window'
+Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+Start-Process $Setup
+$window = WaitUntil { @(Get-Process 'ChildLock-Setup*' | Where-Object MainWindowTitle).Count -gt 0 }
+Check 'it opens' $window
+Start-Sleep -Seconds 2
+$screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+$picture = New-Object Drawing.Bitmap $screen.Width, $screen.Height
+$graphics = [Drawing.Graphics]::FromImage($picture)
+$graphics.CopyFromScreen($screen.Location, [Drawing.Point]::Empty, $screen.Size)
+$picture.Save((Join-Path (Split-Path $Setup) 'setup-window.png'))
+Get-Process 'ChildLock-Setup*' | Stop-Process -Force
 
 Write-Host '--- a portable copy was used before'
 $old = Start-Process $Portable -PassThru
-Check 'portable copy starts' (WaitUntil { (Test-Path $appId) -or (Running).Count -eq 1 })
+Check 'portable copy starts' (WaitUntil { (Running).Count -eq 1 })
+Check 'it makes its own Start menu entry' (WaitUntil { (Test-Path $own) -and (Test-Path $appId) } 30)
 Start-Sleep -Seconds 3
-# The Start menu entry a portable copy makes with its first notification.
-New-Item $appId -Force | Out-Null
-$shell = New-Object -ComObject WScript.Shell
-$link = $shell.CreateShortcut($own); $link.TargetPath = $Portable; $link.Save()
-Set-ItemProperty $appId DisplayName 'ChildLock'; Set-ItemProperty $appId Shortcut $own
 
 Write-Host '--- another folder is refused'
 $code = Install '/DIR="C:\ChildLockElsewhere"'
@@ -78,7 +87,9 @@ Check 'ChildLock was started again' (WaitUntil { (Running).Count -eq 1 -and (Run
 Check 'only one Start menu entry is left' (WaitUntil { -not (Test-Path $own) })
 
 Write-Host '--- update over a running copy, started by the sign-in task'
-schtasks /Create /TN $task /TR "\`"$exe\`"" /SC ONLOGON /RL HIGHEST /IT /F | Out-Null
+$user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+Register-ScheduledTask -TaskPath '\CrispTech\' -TaskName 'ChildLock' -Action (New-ScheduledTaskAction -Execute $exe) `
+    -Trigger (New-ScheduledTaskTrigger -AtLogOn -User $user) -Principal (New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest) | Out-Null
 $before = (Running)[0].Id
 $code = Install
 Check 'update succeeds' ($code -eq 0) "exit code $code"
@@ -108,5 +119,6 @@ schtasks /Query /TN $task 2>&1 | Out-Null
 Check 'sign-in task is gone' ($LASTEXITCODE -ne 0)
 Check 'settings are kept' (Test-Path $settings)
 
+if ($script:failed) { Get-Content (Join-Path $env:RUNNER_TEMP 'setup.log') | Select-Object -Last 60 }
 Write-Host "`n$script:failed failed"
 exit [int]($script:failed -gt 0)
