@@ -78,6 +78,7 @@ public class CommandLineTests
     [InlineData("--export-icon")]
     [InlineData("--export-shots")]
     [InlineData("--preview")]
+    [InlineData("--text-size")]
     public void Reports_a_missing_value(string option)
     {
         Assert.StartsWith($"{option} needs a value", Assert.Single(Parse(option).Errors));
@@ -108,12 +109,14 @@ public class CommandLineTests
     [Fact]
     public void Internal_options_still_work()
     {
-        var result = ParseClean("--replace", "42", "--export-icon", "a.ico", "--export-shots", "shots", "--preview", "Settings");
+        var result = ParseClean("--replace", "42", "--export-icon", "a.ico", "--export-shots", "shots", "--preview", "Settings", "--text-size", "150");
+        Assert.Equal(150, result.TextSize);
         Assert.Equal(42, result.ReplacePid);
         Assert.Equal("a.ico", result.ExportIconPath);
         Assert.Equal("shots", result.ExportShotsPath);
         Assert.Equal("settings", result.Preview);
         Assert.Single(Parse("--replace", "soon").Errors);
+        Assert.Single(Parse("--text-size", "big").Errors);
     }
 
     [Fact]

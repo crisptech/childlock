@@ -1,3 +1,4 @@
+using ChildLock.Ui;
 using PureTech.Tray;
 
 namespace ChildLock;
@@ -12,8 +13,7 @@ internal static class Uninstall
     {
         if (Program.IsRunning(options.MutexName) || (!options.CustomSettingsPath && Program.IsRunning(AppOptions.LegacyMutexName)))
         {
-            MessageBox.Show("ChildLock is still running. Right-click the padlock, choose Exit, then run the uninstall again.",
-                "Uninstall ChildLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageForm.Show("Uninstall ChildLock", "ChildLock is still running. Click the padlock, choose Exit, then run the uninstall again.");
             return 1;
         }
 
@@ -32,8 +32,7 @@ internal static class Uninstall
 
         string settingsDir = Path.GetDirectoryName(options.SettingsPath)!;
         if (Directory.Exists(settingsDir) &&
-            MessageBox.Show($"Also delete your ChildLock settings?\n\n{settingsDir}", "Uninstall ChildLock",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            MessageForm.Show("Uninstall ChildLock", $"Also delete your ChildLock settings?\n\n{settingsDir}", accept: "Delete them", cancel: "Keep them"))
         {
             if (options.CustomSettingsPath) TryDelete(options.SettingsPath, problems);
             else TryDeleteDirectory(settingsDir, problems);
@@ -42,8 +41,7 @@ internal static class Uninstall
         string message = problems.Count == 0
             ? "ChildLock no longer starts at sign-in and its Start menu entry is gone. You can delete ChildLock.exe now."
             : "Mostly done, but:\n\n" + string.Join("\n", problems);
-        MessageBox.Show(message, "Uninstall ChildLock", MessageBoxButtons.OK,
-            problems.Count == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        MessageForm.Show("Uninstall ChildLock", message);
         return problems.Count == 0 ? 0 : 1;
     }
 

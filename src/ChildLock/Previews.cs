@@ -19,6 +19,7 @@ internal static class Previews
             ("badge-countdown", BadgeSet.Countdown(3)),
             ("badge-locked", BadgeSet.Locked(LockMode.Full)),
             ("badge-dots", BadgeSet.Locked(LockMode.Full) with { Dots = 3 }),
+            ("badge-wayout", BadgeSet.Locked(LockMode.Full, wayOut: true)),
             ("badge-keyboard", BadgeSet.Locked(LockMode.KeyboardOnly)),
             ("badge-mouse", BadgeSet.Locked(LockMode.MouseOnly)),
             ("badge-holding", BadgeSet.Holding(0.6)),

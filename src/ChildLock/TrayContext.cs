@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using ChildLock.Core;
 using ChildLock.Native;
+using ChildLock.Ui;
 using Microsoft.Win32;
 using PureTech.Tray;
 using Menu = PureTech.Tray.Menu;
@@ -12,10 +13,12 @@ internal sealed class TrayContext : ApplicationContext
 {
     const int RehookEveryTicks = 20; // 20 x 250 ms = 5 s
     const int SecureDesktopMissesToUnlock = 2;
+    const int FirstUpdateCheckMs = 30_000;
+    const int UpdateCheckMs = 24 * 60 * 60 * 1000;
     const int HeldKeyWaitMs = 10_000; // longest the hooks stay after an unlock, waiting for held keys to come up
 
     /// <summary>What the tray menu shows; read on the tray's own thread, so it is replaced, never changed.</summary>
-    sealed record MenuState(LockState State, bool Paused, string? Accelerator);
+    sealed record MenuState(LockState State, bool Paused, string? Accelerator, string? NewVersion, bool LocksAll);
 
     readonly AppOptions _options;
     readonly SynchronizationContext _ui;
@@ -35,10 +38,11 @@ internal sealed class TrayContext : ApplicationContext
     readonly System.Windows.Forms.Timer _idleTimer = new() { Interval = 5000 };
     readonly System.Windows.Forms.Timer _holdTimer = new() { Interval = 50 };
     readonly System.Windows.Forms.Timer _releaseTimer = new() { Interval = 50 };
+    readonly System.Windows.Forms.Timer _updateTimer = new();
 
     Settings _settings;
     SettingsForm? _settingsForm;
-    volatile MenuState _menu = new(LockState.Unlocked, false, null);
+    volatile MenuState _menu = new(LockState.Unlocked, false, null, null, true);
     bool _hotkeyRegistered;
     bool _idleFired;
     bool _wasLocked;
@@ -47,6 +51,10 @@ internal sealed class TrayContext : ApplicationContext
     int _watchdogTicks;
     int _secureDesktopMisses;
     long _releaseDeadline;
+    string? _newVersion;
+    bool _checkingForUpdate;
+    bool _updateAsked;
+    UpdateResult? _heldUpdate;
 
     public TrayContext(AppOptions options, bool elevationDeclined)
     {
@@ -64,6 +72,10 @@ internal sealed class TrayContext : ApplicationContext
         _machine.CountdownChanged += seconds => Post(() => _badges.ShowCountdown(seconds));
         _gate.WordProgressChanged += typed => Post(() => OnWordProgress(typed));
         _gate.HoldingChanged += holding => Post(() => OnHoldingChanged(holding));
+        _gate.KeyBlocked += () =>
+        {
+            if (_machine.Mode == LockMode.Cleaning) Post(_cleaning.Brighten);
+        };
         _cleaning.TimeUp += _machine.CleaningTimeUp;
 
         _hotkeyWindow = new HotkeyWindow(options.MutexName);
@@ -74,6 +86,7 @@ internal sealed class TrayContext : ApplicationContext
         _idleTimer.Tick += (_, _) => CheckIdle();
         _holdTimer.Tick += (_, _) => PollHold();
         _releaseTimer.Tick += (_, _) => ReleaseTick();
+        _updateTimer.Tick += (_, _) => UpdateTick();
         SystemEvents.SessionSwitch += OnSessionSwitch;
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
 
@@ -83,6 +96,7 @@ internal sealed class TrayContext : ApplicationContext
         _tray = new TrayIcon(_readyIcon, TooltipText(), BuildMenu(), MenuThemeFor(options.Theme),
             options.CustomSettingsPath ? Path.GetDirectoryName(options.SettingsPath) : null);
         ApplyIdleTimer();
+        ApplyUpdateTimer();
         UpdateTray();
         Diag.Log($"started settings={options.SettingsPath} hotkey={_settings.LockHotkey} registered={_hotkeyRegistered} " +
                  $"elevated={Elevation.IsElevated} default_desktop={SystemState.IsDefaultDesktopActive()}");
@@ -144,7 +158,7 @@ internal sealed class TrayContext : ApplicationContext
                     _cleaning.Show(_settings.CleaningAutoEndSeconds, CleaningHint());
                 else if (_machine.Mode.BlocksMouse())
                     _touchShield.Show();
-                _badges.ShowLocked(_machine.Mode, visible: _settings.ShowBadge && _machine.Mode != LockMode.Cleaning);
+                _badges.ShowLocked(_machine.Mode, visible: _settings.ShowBadge && _machine.Mode != LockMode.Cleaning, _settings.ShowWayOut);
                 StartWatchdog();
                 _wasLocked = true;
                 if (_settings.SoundEnabled) Chimes.PlayLock();
@@ -158,6 +172,7 @@ internal sealed class TrayContext : ApplicationContext
                     if (_settings.SoundEnabled) Chimes.PlayUnlock();
                     _wasLocked = false;
                 }
+                if (_heldUpdate is { } held) OnUpdateChecked(held);
                 break;
         }
         UpdateTray();
@@ -357,6 +372,7 @@ internal sealed class TrayContext : ApplicationContext
         _prompting = true;
         try
         {
+            using var scale = FixedScale.Begin();
             using var prompt = new WordPromptForm(_settings.UnlockWord, action);
             return prompt.ShowDialog() == DialogResult.OK && _machine.State == LockState.Unlocked;
         }
@@ -379,6 +395,7 @@ internal sealed class TrayContext : ApplicationContext
         // Free the hotkey while the window is open, so you can press it in the hotkey box.
         _hotkeyWindow.Unregister();
         bool startAtLogin = StartupTask.RegisteredCommand() is not null;
+        using var scale = FixedScale.Begin();
         _settingsForm = new SettingsForm(_settings, startAtLogin, choice => ApplySettings(choice, startAtLogin));
         _settingsForm.FormClosed += (_, _) =>
         {
@@ -410,9 +427,12 @@ internal sealed class TrayContext : ApplicationContext
         }
 
         bool adminTurnedOn = settings.RunAsAdmin && !_settings.RunAsAdmin;
-        SaveSettings(settings);
+        bool updatesChanged = settings.CheckForUpdates != _settings.CheckForUpdates;
+        // An update check may have finished while the window was open.
+        SaveSettings(settings with { NotifiedVersion = _settings.NotifiedVersion });
         ApplyGateSettings();
         ApplyIdleTimer();
+        if (updatesChanged) ApplyUpdateTimer();
         if (adminTurnedOn && !Elevation.IsElevated) Post(RestartElevated);
         return null;
     }
@@ -470,6 +490,88 @@ internal sealed class TrayContext : ApplicationContext
         }
     }
 
+    // ---- updates ----------------------------------------------------------------------------------------------
+
+    void ApplyUpdateTimer()
+    {
+        _updateTimer.Stop();
+        if (!_settings.CheckForUpdates) return;
+        _updateTimer.Interval = FirstUpdateCheckMs;
+        _updateTimer.Start();
+    }
+
+    void UpdateTick()
+    {
+        _updateTimer.Interval = UpdateCheckMs;
+        CheckForUpdate(asked: false);
+    }
+
+    /// <param name="asked">From the menu, which always gets an answer. An automatic check only speaks up for news.</param>
+    void CheckForUpdate(bool asked)
+    {
+        _updateAsked |= asked;
+        if (_checkingForUpdate) return;
+        _checkingForUpdate = true;
+        Diag.Log($"update check started asked={asked}");
+        Task.Run(async () =>
+        {
+            var result = await UpdateCheck.RunAsync(Application.ProductVersion);
+            Post(() => OnUpdateChecked(result));
+        });
+    }
+
+    void OnUpdateChecked(UpdateResult result)
+    {
+        // Nothing pops up over a lock; the answer waits for the unlock.
+        if (_machine.State != LockState.Unlocked)
+        {
+            _heldUpdate = result;
+            return;
+        }
+        _heldUpdate = null;
+        _checkingForUpdate = false;
+        bool asked = _updateAsked;
+        _updateAsked = false;
+        Diag.Log($"update check status={result.Status} version={result.Version ?? "none"} error={result.Error ?? "none"}");
+
+        switch (result.Status)
+        {
+            case UpdateStatus.Newer:
+                _newVersion = result.Version;
+                UpdateTray();
+                if (!asked && !UpdateCheck.IsNews(result.Version!, _settings.NotifiedVersion)) return;
+                Diag.Log($"update notice shown version={result.Version}");
+                _tray.Notify($"ChildLock {result.Version} is out", $"You have {Application.ProductVersion}. The download page says what is new.",
+                    [("Open download page", () => Post(OpenDownloadPage))], () => Post(OpenDownloadPage));
+                if (UpdateCheck.IsNews(result.Version!, _settings.NotifiedVersion))
+                    SaveSettings(_settings with { NotifiedVersion = result.Version });
+                break;
+            case UpdateStatus.UpToDate when asked:
+                _tray.Notify("ChildLock is up to date", $"{Application.ProductVersion} is the newest version.");
+                break;
+            case UpdateStatus.Failed when asked:
+                _tray.Notify("Couldn't check for updates", "GitHub didn't give a usable answer. Check your internet connection and try again.");
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Through Explorer, because ChildLock usually has admin rights and a browser it started itself would get them too.
+    /// </summary>
+    static void OpenDownloadPage()
+    {
+        try
+        {
+            string explorer = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+            using var _ = System.Diagnostics.Process.Start(explorer, [UpdateCheck.DownloadPage]);
+            Diag.Log("download page opened");
+        }
+        catch (Win32Exception e)
+        {
+            Diag.Log("couldn't open the download page: " + e.Message);
+        }
+    }
+
     // ---- tray -------------------------------------------------------------------------------------------------
 
     Menu BuildMenu()
@@ -482,14 +584,20 @@ internal sealed class TrayContext : ApplicationContext
                 LockState.CountingDown => "Locking...",
                 _ => "Lock now" + _menu.Accelerator,
             }, () => Post(() => Lock(_settings.DefaultLockMode))) { EnabledWhen = Unlocked },
+            // "Lock now" does this already, unless Settings makes it lock only one of them.
+            new Item("Lock keyboard and mouse", () => Post(() => Lock(LockMode.Full))) { EnabledWhen = Unlocked, VisibleWhen = () => !_menu.LocksAll },
             new Item("Lock only", new Menu(
-                new Item("Keyboard and mouse", () => Post(() => Lock(LockMode.Full))),
                 new Item("Keyboard", () => Post(() => Lock(LockMode.KeyboardOnly))),
                 new Item("Mouse", () => Post(() => Lock(LockMode.MouseOnly))))) { EnabledWhen = Unlocked },
             new Item("Cleaning mode", () => Post(() => Lock(LockMode.Cleaning))) { EnabledWhen = Unlocked },
             Item.Separator,
             new Item("Settings...", () => Post(OpenSettings)) { EnabledWhen = Unlocked },
             new Item("Pause hotkey", () => Post(TogglePause)) { CheckedWhen = () => _menu.Paused, EnabledWhen = Unlocked },
+            new Item(() => _menu.NewVersion is { } version ? $"Get ChildLock {version}" : "Check for updates", () => Post(() =>
+            {
+                if (_newVersion is null) CheckForUpdate(asked: true);
+                else OpenDownloadPage();
+            })) { EnabledWhen = Unlocked },
             Item.Separator,
             new Item("Exit", () => Post(() =>
             {
@@ -498,7 +606,8 @@ internal sealed class TrayContext : ApplicationContext
     }
 
     MenuState SnapshotMenu() =>
-        new(_machine.State, _machine.Paused, _hotkeyRegistered ? "\t" + _settings.LockHotkey : null);
+        new(_machine.State, _machine.Paused, _hotkeyRegistered ? "\t" + _settings.LockHotkey : null, _newVersion,
+            _settings.DefaultLockMode == LockMode.Full);
 
     static MenuTheme MenuThemeFor(SystemColorMode mode) => mode switch
     {
@@ -549,6 +658,7 @@ internal sealed class TrayContext : ApplicationContext
         _idleTimer.Dispose();
         _holdTimer.Dispose();
         _releaseTimer.Dispose();
+        _updateTimer.Dispose();
         _hotkeyWindow.Dispose();
         _settingsForm?.Close();
         _badges.Dispose();

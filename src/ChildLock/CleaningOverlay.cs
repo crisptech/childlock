@@ -19,6 +19,7 @@ internal sealed class CleaningOverlay : IDisposable
     readonly List<CleaningForm> _forms = [];
     readonly System.Windows.Forms.Timer _timer = new() { Interval = 40 };
     long _startedAt;
+    long _brightFrom;
     int _autoEndMs;
     string _hint = "";
 
@@ -35,11 +36,14 @@ internal sealed class CleaningOverlay : IDisposable
         Hide();
         _autoEndMs = autoEndSeconds * 1000;
         _hint = hint;
-        _startedAt = Environment.TickCount64;
+        _startedAt = _brightFrom = Environment.TickCount64;
         CreateForms();
         Tick();
         _timer.Start();
     }
+
+    /// <summary>A key was pressed: show the note clearly again for a few seconds, for whoever wants to get out.</summary>
+    public void Brighten() => _brightFrom = Environment.TickCount64;
 
     /// <summary>Screens changed: cover the new set, keeping the time already spent.</summary>
     public void Rebuild()
@@ -76,7 +80,8 @@ internal sealed class CleaningOverlay : IDisposable
     void Tick()
     {
         long elapsed = Environment.TickCount64 - _startedAt;
-        double note = elapsed < NoteBrightMs ? 1 : Math.Max(NoteDim, 1 - (elapsed - NoteBrightMs) / (double)NoteFadeMs);
+        long shown = Environment.TickCount64 - _brightFrom;
+        double note = shown < NoteBrightMs ? 1 : Math.Max(NoteDim, 1 - (shown - NoteBrightMs) / (double)NoteFadeMs);
         double opacity = 1;
         double timeLeft = 0;
         string remaining = "";
@@ -105,6 +110,9 @@ internal sealed class CleaningOverlay : IDisposable
     {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        // Large text on a small screen: shrink everything until the longest line fits.
+        using (var probe = new Font("Segoe UI", 15f * s, FontStyle.Regular, GraphicsUnit.Pixel))
+            s *= Math.Min(1, screen.Width * 0.94f / Math.Max(1, g.MeasureString(hint, probe).Width));
         var bright = Grey(232 * note);
         var dim = Grey(160 * note);
         using var titleFont = new Font("Segoe UI Semibold", 27f * s, FontStyle.Regular, GraphicsUnit.Pixel);
@@ -209,7 +217,7 @@ internal sealed class CleaningOverlay : IDisposable
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (_showNote) PaintNote(e.Graphics, ClientSize, DeviceDpi / 96f, _hint, _remaining, _note, _timeLeft);
+            if (_showNote) PaintNote(e.Graphics, ClientSize, DeviceDpi / 96f * Ui.Theme.TextScale, _hint, _remaining, _note, _timeLeft);
         }
     }
 }

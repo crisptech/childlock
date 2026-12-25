@@ -33,6 +33,9 @@ public sealed record Settings
     /// <summary>Show the "Locked" badge. The countdown badge always shows.</summary>
     public bool ShowBadge { get; init; } = true;
 
+    /// <summary>Say on the "Locked" badge that Ctrl+Alt+Del unlocks, for grown-ups who don't know ChildLock.</summary>
+    public bool ShowWayOut { get; init; }
+
     /// <summary>Ask for the unlock word before opening Settings, pausing the hotkey or exiting.</summary>
     public bool RequireWordForSettings { get; init; }
 
@@ -41,6 +44,12 @@ public sealed record Settings
 
     /// <summary>Cleaning mode ends by itself after this many seconds. 0 means only when you unlock.</summary>
     public int CleaningAutoEndSeconds { get; init; } = 60;
+
+    /// <summary>Ask GitHub once a day whether a newer version is out. Off, because ChildLock stays offline unless asked.</summary>
+    public bool CheckForUpdates { get; init; }
+
+    /// <summary>The newest version an automatic check has already told you about.</summary>
+    public string? NotifiedVersion { get; init; }
 
     public bool SoundEnabled { get; init; }
     public bool FirstRunDone { get; init; }

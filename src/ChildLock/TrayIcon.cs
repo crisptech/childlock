@@ -35,11 +35,12 @@ internal sealed class TrayIcon : IDisposable
     {
         _tray = new Tray(icon, Clip(tooltip), menu)
         {
-            AppId = AppId,
+            // Registering for toasts writes a Start menu shortcut, which must stay the real copy's. A copy with its
+            // own settings file goes without: it gets balloons, where a click runs the first button.
+            AppId = iconFolder is null ? AppId : null,
             AppName = AppName,
             AppIcon = _appIcon = IconFactory.AppIconPath(iconFolder),
             Theme = theme,
-            OnClick = _ => { }, // a left click does nothing; the menu is on the right button
         };
         _tray.Start();
         _worker = new Thread(Work) { IsBackground = true, Name = "childlock-tray" };

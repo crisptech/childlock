@@ -25,6 +25,7 @@ public sealed record CommandLine
     public string? ExportIconPath { get; private set; }
     public string? ExportShotsPath { get; private set; }
     public string? Preview { get; private set; }
+    public int? TextSize { get; private set; }
 
     /// <summary>The options worth passing on when ChildLock starts itself again.</summary>
     public IReadOnlyList<string> PassThrough { get; private set; } = [];
@@ -45,7 +46,7 @@ public sealed record CommandLine
         --no-elevate
             Don't ask for admin rights this time.
         --uninstall
-            Remove the sign-in entry, Start menu shortcut and toast registration.
+            Remove what ChildLock added to Windows.
         --help
             Show this list.
 
@@ -103,6 +104,13 @@ public sealed record CommandLine
                     {
                         if (int.TryParse(pid, out int id)) result.ReplacePid = id;
                         else errors.Add($"--replace can't be \"{pid}\". It needs a process id.");
+                    }
+                    break;
+                case "--text-size":
+                    if (Value("a percentage, 100 to 225") is { } size)
+                    {
+                        if (int.TryParse(size, out int percent)) result.TextSize = percent;
+                        else errors.Add($"--text-size can't be \"{size}\". It needs a percentage.");
                     }
                     break;
                 case "--export-icon":

@@ -50,6 +50,21 @@ internal sealed class PointerProbe : IDisposable
         if (!InjectSyntheticPointerInput(_pen, [new POINTER_TYPE_INFO { type = PT_PEN, pen = pen }], 1)) throw Failed("InjectSyntheticPointerInput");
     });
 
+    /// <summary>
+    /// Taps until one finger tap and one pen tap have arrived. Windows sometimes drops the first synthesized tap,
+    /// and a tap that never happened must not count as one that was blocked.
+    /// </summary>
+    public (int Touch, int Pen) ProveTapsArrive()
+    {
+        int touch = 0, pen = 0;
+        for (int i = 0; i < 5 && (touch == 0 || pen == 0); i++)
+        {
+            if (touch == 0) touch = TapWithTouch();
+            if (pen == 0) pen = TapWithPen();
+        }
+        return (touch, pen);
+    }
+
     static int X => Left + Size / 2;
     static int Y => Top + Size / 2;
 

@@ -14,12 +14,13 @@ internal sealed class BadgeSet : IDisposable
     public static BadgeContent Countdown(int seconds) =>
         new($"Locking in {seconds}...", "Press Esc to cancel", BadgeStyle.Countdown);
 
-    public static BadgeContent Locked(LockMode mode) => new(mode switch
+    /// <param name="wayOut">Also say how anyone can unlock.</param>
+    public static BadgeContent Locked(LockMode mode, bool wayOut = false) => new(mode switch
     {
         LockMode.KeyboardOnly => "Keyboard locked",
         LockMode.MouseOnly => "Mouse locked",
         _ => "Locked",
-    }, "", BadgeStyle.Locked);
+    }, wayOut ? "Ctrl+Alt+Del unlocks" : "", BadgeStyle.Locked);
 
     public static BadgeContent Holding(double progress) =>
         new("Keep holding to unlock...", "", BadgeStyle.Holding, Progress: Math.Max(0.02, progress));
@@ -33,9 +34,9 @@ internal sealed class BadgeSet : IDisposable
     }
 
     /// <param name="visible">False shows nothing until the hotkey is held or the word typed (if dots are on).</param>
-    public void ShowLocked(LockMode mode, bool visible)
+    public void ShowLocked(LockMode mode, bool visible, bool wayOut)
     {
-        _base = visible ? Locked(mode) : null;
+        _base = visible ? Locked(mode, wayOut) : null;
         _dots = 0;
         _holding = false;
         Render();

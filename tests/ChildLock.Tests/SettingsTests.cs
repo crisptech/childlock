@@ -34,10 +34,26 @@ public sealed class SettingsTests : IDisposable
             IdleLockMinutes = 15,
             SoundEnabled = true,
             FirstRunDone = true,
+            CheckForUpdates = true,
+            ShowWayOut = true,
+            NotifiedVersion = "0.6.0",
         };
         SettingsStore.Save(SettingsPath, s);
         Assert.Equal(s, SettingsStore.Load(SettingsPath));
         Assert.False(File.Exists(SettingsPath + ".tmp"));
+    }
+
+    [Fact]
+    public void Update_checks_are_off_unless_turned_on()
+    {
+        Assert.False(new Settings().CheckForUpdates);
+        Directory.CreateDirectory(_dir);
+        File.WriteAllText(SettingsPath, """{ "unlockWord": "banana", "runAsAdmin": true }"""); // written by an older version
+        var s = SettingsStore.Load(SettingsPath);
+        Assert.Equal("banana", s.UnlockWord);
+        Assert.False(s.CheckForUpdates);
+        Assert.False(s.ShowWayOut);
+        Assert.Null(s.NotifiedVersion);
     }
 
     [Fact]

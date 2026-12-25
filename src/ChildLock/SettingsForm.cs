@@ -1,5 +1,6 @@
 using ChildLock.Core;
 using ChildLock.Ui;
+using static ChildLock.Native.NativeMethods;
 
 namespace ChildLock;
 
@@ -35,10 +36,12 @@ internal sealed class SettingsForm : Form
     readonly ToggleSwitch _tooltipWord = new();
     readonly ToggleSwitch _protect = new();
     readonly ToggleSwitch _badge = new();
+    readonly ToggleSwitch _wayOut = new();
     readonly ToggleSwitch _sound = new();
     readonly NumericUpDown _cleaning = new() { Minimum = 0, Maximum = Settings.MaxCleaningSeconds, Increment = 10 };
     readonly ToggleSwitch _startAtLogin = new();
     readonly ToggleSwitch _admin = new();
+    readonly ToggleSwitch _updates = new();
     readonly Label _wordWarning;
     readonly Label _error;
     readonly PictureBox _logo = new() { SizeMode = PictureBoxSizeMode.AutoSize };
@@ -79,14 +82,16 @@ internal sealed class SettingsForm : Form
         _tooltipWord.Checked = settings.ShowWordInTooltip;
         _protect.Checked = settings.RequireWordForSettings;
         _badge.Checked = settings.ShowBadge;
+        _wayOut.Checked = settings.ShowWayOut;
         _sound.Checked = settings.SoundEnabled;
         _cleaning.Value = settings.CleaningAutoEndSeconds;
         _startAtLogin.Checked = startAtLogin;
         _admin.Checked = settings.RunAsAdmin;
+        _updates.Checked = settings.CheckForUpdates;
 
         var locking = new Card(cardWidth);
         Row(locking, "Lock hotkey", "Click the box, then press the keys you want.", _hotkey);
-        Row(locking, "What to lock", "What the hotkey, Lock now and auto-lock lock.", _mode);
+        Row(locking, "What to lock", "Applies to the hotkey, Lock now and auto-lock.", _mode);
         Row(locking, "Countdown", "Time to step back before the lock starts. 0 locks at once.", _countdown, "seconds");
         Row(locking, "Auto-lock", "Lock after this long without keyboard or mouse input. 0 turns it off.", _idle, "minutes");
 
@@ -97,20 +102,24 @@ internal sealed class SettingsForm : Form
         Row(unlocking, "Hold to unlock", "Hold the lock hotkey this long to unlock without typing. 0 turns it off.", _hold, "seconds");
         Row(unlocking, "Typing dots", "Show a dot on the badge for each correct character typed.", _dots);
         Row(unlocking, "Unlock word in the tray tooltip", "Hover over the tray icon to see the word, in case you forget it.", _tooltipWord);
-        Row(unlocking, "Protect Settings", "Ask for the unlock word to open Settings, pause the hotkey or exit.", _protect);
+        Row(unlocking, "Ask for the word", "Before opening Settings, pausing the hotkey or exiting.", _protect);
 
         var badge = new Card(cardWidth);
         Row(badge, "Locked badge", "Show a small badge while locked. The countdown always shows.", _badge);
+        Row(badge, "Way out on the badge", "Adds \"Ctrl+Alt+Del unlocks\", for grown-ups who don't know ChildLock. Older kids can read it too.", _wayOut);
         Row(badge, "Sound", "Play a short chime when locking and unlocking.", _sound);
 
         var cleaning = new Card(cardWidth);
         Row(cleaning, "Ends after", "Cleaning mode ends by itself after this long. 0 means only when you unlock.", _cleaning, "seconds");
 
         var startup = new Card(cardWidth);
-        Row(startup, "Start at sign-in", "Start ChildLock when I sign in to Windows.", _startAtLogin);
+        Row(startup, "Start at sign-in", Elevation.IsElevated
+            ? "Starts with admin rights, without Windows asking each time."
+            : "Starts without admin rights, the way it runs now.", _startAtLogin);
         Row(startup, "Run as administrator", "So admin windows such as Task Manager are locked too. " + (Elevation.IsElevated
             ? "ChildLock has admin rights now."
             : "ChildLock has no admin rights now; turning this on restarts it and Windows asks once."), _admin);
+        Row(startup, "Check for updates", "Ask GitHub once a day whether a newer version is out. When off, ChildLock only checks if you choose it in the tray menu.", _updates);
 
         var content = new FlowLayoutPanel
         {
@@ -132,7 +141,7 @@ internal sealed class SettingsForm : Form
             });
             content.Controls.Add(card);
         }
-        var scroll = new Panel { AutoScroll = true, Dock = DockStyle.Fill };
+        var scroll = new CardScroller();
         scroll.Controls.Add(content);
         // The wheel scrolls the page; it only changes a number or the list once you have clicked into it.
         foreach (Control field in new Control[] { _mode, _countdown, _idle, _hold, _cleaning })
@@ -150,7 +159,11 @@ internal sealed class SettingsForm : Form
             AutoSize = true, ForeColor = Theme.Error, Anchor = AnchorStyles.Left,
             MaximumSize = new Size(cardWidth - S(230), 0), Margin = Padding.Empty,
         };
-        _word.TextChanged += (_, _) => UpdateWordWarning();
+        _word.TextChanged += (_, _) =>
+        {
+            _error.Text = "";
+            UpdateWordWarning();
+        };
         _hotkey.ValueChanged += () => _error.Text = "";
         UpdateWordWarning();
 
@@ -167,12 +180,30 @@ internal sealed class SettingsForm : Form
         ClientSize = new Size(cardWidth + side * 2, Math.Min(Math.Min(wanted, room), S(MaxHeight)));
     }
 
-    int S(int logical) => LogicalToDeviceUnits(logical);
+    int S(int logical) => this.Px(logical);
+
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        // Here rather than in an event, because only here do sizes count in this window's own scale.
+        if (m.Msg == WM_DISPLAYCHANGE || (m.Msg == WM_SETTINGCHANGE && m.WParam == SPI_SETWORKAREA)) FitToScreen();
+    }
+
+    /// <summary>After a scale or resolution change the window may be taller than the screen, with Save out of reach.</summary>
+    void FitToScreen()
+    {
+        var area = Screen.FromControl(this).WorkingArea;
+        int height = Math.Min(Height, area.Height);
+        Bounds = new Rectangle(
+            Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width)),
+            Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - height)), Width, height);
+    }
 
     /// <summary>Adds a row; with a <paramref name="unit"/> the control gets that word after it ("3 seconds").</summary>
     FlowLayoutPanel Row(Card card, string title, string description, Control control, string? unit = null)
     {
         control.AccessibleName = title;
+        control.Describe(unit is null ? description : $"{unit}. {description}");
         control.Font = Theme.Body;
         if (unit is null) return card.AddRow(title, description, control);
 
@@ -246,8 +277,11 @@ internal sealed class SettingsForm : Form
 
     void UpdateWordWarning()
     {
-        _wordWarning.Text = UnlockWord.Validate(_word.Text) is null ? UnlockWord.Weakness(_word.Text) ?? "" : "";
-        _wordWarning.Visible = _wordWarning.Text.Length > 0;
+        string warning = UnlockWord.Validate(_word.Text) is null ? UnlockWord.Weakness(_word.Text) ?? "" : "";
+        if (warning == _wordWarning.Text) return;
+        _wordWarning.Text = warning;
+        _wordWarning.Visible = warning.Length > 0;
+        this.Announce(warning);
     }
 
     void Save()
@@ -277,9 +311,11 @@ internal sealed class SettingsForm : Form
             ShowWordInTooltip = _tooltipWord.Checked,
             RequireWordForSettings = _protect.Checked,
             ShowBadge = _badge.Checked,
+            ShowWayOut = _wayOut.Checked,
             SoundEnabled = _sound.Checked,
             CleaningAutoEndSeconds = (int)_cleaning.Value,
             RunAsAdmin = _admin.Checked,
+            CheckForUpdates = _updates.Checked,
         };
 
         Cursor = Cursors.WaitCursor;
@@ -294,7 +330,11 @@ internal sealed class SettingsForm : Form
         Close();
     }
 
-    void ShowError(string message) => _error.Text = message;
+    void ShowError(string message)
+    {
+        _error.Text = message;
+        this.Announce(message);
+    }
 
     protected override void Dispose(bool disposing)
     {

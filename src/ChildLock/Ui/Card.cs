@@ -9,6 +9,7 @@ namespace ChildLock.Ui;
 internal sealed class Card : TableLayoutPanel
 {
     readonly int _width;
+    readonly int _inset;
 
     public Card(int width)
     {
@@ -19,8 +20,9 @@ internal sealed class Card : TableLayoutPanel
         MinimumSize = new Size(width, 0);
         MaximumSize = new Size(width, 0);
         BackColor = Theme.Card;
-        // Room at the top and bottom keeps the square rows clear of the rounded corners.
-        Padding = new Padding(1, LogicalToDeviceUnits(3), 1, LogicalToDeviceUnits(3));
+        // Room on every side keeps the square rows clear of the rounded corners.
+        _inset = this.Px(2);
+        Padding = new Padding(_inset, this.Px(3), _inset, this.Px(3));
         Margin = Padding.Empty;
         DoubleBuffered = true;
     }
@@ -28,10 +30,11 @@ internal sealed class Card : TableLayoutPanel
     /// <returns>The stack holding the row's text, so a caller can add a line under the description.</returns>
     public FlowLayoutPanel AddRow(string title, string description, Control control)
     {
-        int edge = LogicalToDeviceUnits(16);
+        int edge = this.Px(16) + 1 - _inset;
         control.Anchor = AnchorStyles.Right;
-        control.Margin = new Padding(LogicalToDeviceUnits(12), LogicalToDeviceUnits(8), edge, LogicalToDeviceUnits(8));
-        int textWidth = _width - 2 - edge - control.Width - control.Margin.Horizontal;
+        control.Margin = new Padding(this.Px(12), this.Px(8), edge, this.Px(8));
+        int rowWidth = _width - _inset * 2;
+        int textWidth = rowWidth - edge - control.Width - control.Margin.Horizontal;
 
         var text = new FlowLayoutPanel
         {
@@ -39,7 +42,7 @@ internal sealed class Card : TableLayoutPanel
             AutoSize = true,
             WrapContents = false,
             Anchor = AnchorStyles.Left,
-            Margin = new Padding(edge, LogicalToDeviceUnits(9), 0, LogicalToDeviceUnits(10)),
+            Margin = new Padding(edge, this.Px(9), 0, this.Px(10)),
         };
         text.Controls.Add(new Label
         {
@@ -53,7 +56,7 @@ internal sealed class Card : TableLayoutPanel
         var strip = new TableLayoutPanel
         {
             ColumnCount = 2, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            MinimumSize = new Size(_width - 2, 0), MaximumSize = new Size(_width - 2, 0),
+            MinimumSize = new Size(rowWidth, 0), MaximumSize = new Size(rowWidth, 0),
             Margin = new Padding(0, RowCount > 0 ? 1 : 0, 0, 0), // a 1 px gap for the line between rows
         };
         strip.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -61,7 +64,23 @@ internal sealed class Card : TableLayoutPanel
         strip.Controls.Add(text, 0, 0);
         strip.Controls.Add(control, 1, 0);
         Controls.Add(strip, 0, RowCount++);
+        if (control is ToggleSwitch toggle) ToggleOnClick(toggle, [strip, text, .. text.Controls.Cast<Control>()]);
         return text;
+    }
+
+    /// <summary>The switch is small, so a click anywhere on its row counts too.</summary>
+    static void ToggleOnClick(ToggleSwitch toggle, Control[] row)
+    {
+        void Flip(object? sender, EventArgs e)
+        {
+            toggle.Focus();
+            toggle.Checked = !toggle.Checked;
+        }
+        foreach (var part in row)
+        {
+            part.Click += Flip;
+            part.DoubleClick += Flip; // the second of two quick clicks arrives as this instead
+        }
     }
 
     /// <summary>A small line of text sized for a row's text column.</summary>
@@ -84,7 +103,7 @@ internal sealed class Card : TableLayoutPanel
 
         // Round the corners: paint what lies outside the outline in the window color, then draw the outline.
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        using var outline = Theme.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), LogicalToDeviceUnits(8));
+        using var outline = Theme.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), this.Px(8));
         using var outside = new Region(ClientRectangle);
         outside.Exclude(outline);
         using var window = new SolidBrush(Parent?.BackColor ?? Theme.Window);

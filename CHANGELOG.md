@@ -4,6 +4,29 @@ All notable changes to ChildLock are listed here. Versions follow [Semantic Vers
 
 ## Unreleased
 
+## 0.5.0 - 2026-12-24
+
+- New: ChildLock can tell you when a newer version is out. **Check for updates** in the tray menu asks GitHub right away; the setting of the same name does it once a day and shows a notice once per version. The setting is off by default, and with it off ChildLock makes no connections at all (watched for 42 seconds after start: 0, against 1 with it on). It never downloads or installs anything itself.
+- Fixed: changing the display scale, or docking a laptop, while Settings was open cut off its right side and left it at the wrong size. Settings and the unlock word prompt now keep their layout, and Settings stays within the screen. They look a little soft until ChildLock restarts.
+- Fixed: after a scale change, a copy that was already running showed the badge at the old size (178x70 instead of 267x105 pixels when going from 100 to 150%).
+- Fixed: the corners of the Settings cards were squared off at scales above 100%.
+- Checked: Settings, the prompt and the badge at 125, 150 and 175%.
+- New: Settings, the prompt, the badge and cleaning mode grow with the Windows text size (up to 225%), and Windows contrast themes replace ChildLock's own colors.
+- New: screen readers get the description and unit of every setting, and are told about warnings and errors.
+- New: **Way out on the badge** (off by default) adds "Ctrl+Alt+Del unlocks" for people who don't know ChildLock.
+- Changed: a left click on the padlock opens the menu too. It used to do nothing.
+- Changed: a click anywhere on a row in Settings flips its switch, not just on the switch itself.
+- Changed: in cleaning mode, pressing a key brings back the note on how to finish. It used to stay almost invisible after 4 seconds.
+- Changed: **Lock only** no longer lists "Keyboard and mouse". If your default locks only one of them, **Lock keyboard and mouse** has its own menu item.
+- Changed: "Protect Settings" is now called "Ask for the word", since it also covers pausing and exiting.
+- Changed: the option list, the uninstall questions and other messages follow the dark theme. Uninstall now suggests keeping your settings instead of deleting them.
+- Fixed: the error about the unlock word stayed in Settings after you corrected it.
+- Fixed: tabbing through Settings could leave a row's description cut off.
+- Changed: a copy started with `--settings` shows simple notifications without buttons, so it never touches the Start menu entry of your normal copy.
+- Changed: the README now recommends `C:\Program Files\ChildLock` as the place for the exe.
+
+Numbers (0.4.0 to 0.5.0, same PC, measured alternately): exe 445,417 to 465,897 bytes (+5%), start time unchanged within the noise of three comparisons, private memory 12.7 to 12.8 MB (about 16.5 MB once an update check has run). All 232 tests pass, 11 of them against the real exe with 0 key, mouse, touch or pen events leaking while locked.
+
 ## 0.4.0 - 2026-12-24
 
 - New: touchscreens and pens are blocked whenever the mouse is locked. Apps read those directly, so taps used to get past the lock: in the test, 0.3.0 let 1 of 1 finger taps and 1 of 1 pen taps through, and 0.4.0 lets none through. Tested with touch and pen input synthesized by Windows, not yet on a real touchscreen.

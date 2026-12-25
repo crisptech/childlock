@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ChildLock.Core;
+using ChildLock.Ui;
 
 namespace ChildLock;
 
@@ -11,6 +12,7 @@ internal static class Program
         var line = CommandLine.Parse(args);
         if (line.Help || line.Errors.Count > 0) return ShowHelp(line);
         var options = AppOptions.From(line);
+        if (line.TextSize is { } textSize) Theme.OverrideTextSize(textSize);
 
         if (options.ExportIconPath is { } iconPath)
         {
@@ -28,6 +30,7 @@ internal static class Program
         }
         if (options.Preview is { } preview)
         {
+            using var scale = FixedScale.Begin();
             if (Previews.Window(preview) is not { } window) return 1;
             Application.Run(window);
             return 0;
@@ -41,8 +44,7 @@ internal static class Program
         // Up to 0.3.0 the instance name was different, so an older copy has to be looked for separately.
         if (!options.CustomSettingsPath && IsRunning(AppOptions.LegacyMutexName))
         {
-            MessageBox.Show("An older version of ChildLock is still running. Right-click its padlock in the notification area, choose Exit, then start this one again.",
-                "ChildLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageForm.Show("ChildLock", "An older version of ChildLock is still running. Right-click its padlock in the notification area, choose Exit, then start this one again.");
             return 1;
         }
 
@@ -86,8 +88,8 @@ internal static class Program
         ApplicationConfiguration.Initialize();
         bool mistakes = line.Errors.Count > 0;
         string text = mistakes ? string.Join("\n", line.Errors) + "\n\n" + CommandLine.HelpText : CommandLine.HelpText;
-        MessageBox.Show(text, mistakes ? "ChildLock didn't start" : "ChildLock options", MessageBoxButtons.OK,
-            mistakes ? MessageBoxIcon.Warning : MessageBoxIcon.None);
+        Application.SetColorMode(AppOptions.From(line).Theme);
+        MessageForm.Show(mistakes ? "ChildLock didn't start" : "ChildLock options", text);
         return mistakes ? 2 : 0;
     }
 
@@ -109,8 +111,7 @@ internal static class Program
     {
         // Launching it again opens Settings in the copy that's already running.
         if (Native.HotkeyWindow.SignalRunningInstance(options.MutexName)) return 0;
-        MessageBox.Show("ChildLock is already running. Look for the padlock in the notification area.",
-            "ChildLock", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        MessageForm.Show("ChildLock", "ChildLock is already running. Look for the padlock in the notification area.");
         return 1;
     }
 

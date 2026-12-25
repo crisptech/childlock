@@ -20,8 +20,8 @@ internal sealed class RoundButton : Button
         Text = text;
         Font = Theme.Body;
         AutoSize = false;
-        int width = Math.Max(LogicalToDeviceUnits(96), TextRenderer.MeasureText(text, Font).Width + LogicalToDeviceUnits(32));
-        Size = new Size(width, LogicalToDeviceUnits(32));
+        int width = Math.Max(this.Px(96), TextRenderer.MeasureText(text, Font).Width + this.Px(32));
+        Size = new Size(width, this.Px(32));
     }
 
     protected override void OnMouseEnter(EventArgs e)
@@ -63,9 +63,9 @@ internal sealed class RoundButton : Button
         float press = _down ? 0.2f : _hover ? 0.1f : 0;
         var fill = _primary ? Theme.Accent : Theme.Button;
         fill = Blend(fill, Theme.Window, press);
-        var text = !Enabled ? Theme.DimText : _primary ? Theme.OnAccent : Theme.Text;
+        var text = !Enabled ? Theme.DimText : _primary ? Theme.OnAccent : Theme.ButtonText;
 
-        using var path = Theme.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), LogicalToDeviceUnits(5));
+        using var path = Theme.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), this.Px(5));
         using (var brush = new SolidBrush(fill)) g.FillPath(brush, path);
         if (!_primary)
         {
@@ -74,8 +74,8 @@ internal sealed class RoundButton : Button
         }
         if (Focused && ShowFocusCues)
         {
-            using var ring = new Pen(_primary ? Theme.OnAccent : Theme.Text, 1f) { DashStyle = DashStyle.Dot };
-            using var inner = Theme.RoundedRect(new RectangleF(3.5f, 3.5f, Width - 7, Height - 7), LogicalToDeviceUnits(3));
+            using var ring = new Pen(_primary ? Theme.OnAccent : Theme.ButtonText, 1f) { DashStyle = DashStyle.Dot };
+            using var inner = Theme.RoundedRect(new RectangleF(3.5f, 3.5f, Width - 7, Height - 7), this.Px(3));
             g.DrawPath(ring, inner);
         }
         TextRenderer.DrawText(g, Text, Font, ClientRectangle, text, fill,

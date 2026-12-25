@@ -41,6 +41,9 @@ public sealed class InputGate
     /// <summary>Characters of the unlock word typed so far while locked. Raised from inside the hook.</summary>
     public event Action<int>? WordProgressChanged;
 
+    /// <summary>A key went down while the keyboard is locked. Raised from inside the hook.</summary>
+    public event Action? KeyBlocked;
+
     /// <summary>The lock hotkey started or stopped being held while locked. Raised from inside the hook.</summary>
     public event Action<bool>? HoldingChanged;
 
@@ -141,6 +144,7 @@ public sealed class InputGate
         // Auto-repeat of a key that was already down at lock time: block it, but it isn't typing.
         if (_held.IsHeld(vk)) return true;
         if ((uint)vk < (uint)_down.Length) _down[vk] = true;
+        KeyBlocked?.Invoke();
 
         if (_matcher.Feed(vk))
         {

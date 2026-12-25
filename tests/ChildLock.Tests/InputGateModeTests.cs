@@ -182,6 +182,24 @@ public class InputGateModeTests
     }
 
     [Fact]
+    public void Says_when_a_key_was_blocked_so_the_cleaning_note_can_come_back()
+    {
+        int blocked = 0;
+        _gate.KeyBlocked += () => blocked++;
+        Press(L);
+        Release(L);
+        Assert.Equal(0, blocked); // unlocked
+        _m.TrayLock(0, LockMode.Cleaning);
+        Press(L);
+        Release(L);
+        Assert.Equal(1, blocked); // the press, not the release
+        _m.ForceUnlock(LockReason.Exit);
+        _m.TrayLock(0, LockMode.MouseOnly);
+        Press(L);
+        Assert.Equal(1, blocked); // the keyboard works, nothing was blocked
+    }
+
+    [Fact]
     public void Releasing_or_adding_a_key_cancels_the_hold()
     {
         _m.HotkeyPressed(0);

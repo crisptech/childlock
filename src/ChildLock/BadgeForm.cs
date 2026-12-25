@@ -44,6 +44,7 @@ internal sealed class BadgeForm : Form
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
+        Location = screen.Bounds.Location; // so the window starts out with this screen's scale
         Text = "ChildLock";
         _fade.Tick += (_, _) => FadeStep();
     }
@@ -64,6 +65,7 @@ internal sealed class BadgeForm : Form
     {
         if (content != _content || _image is null)
         {
+            _ = Handle; // DeviceDpi is only right once the window exists
             _content = content;
             Redraw();
         }
@@ -91,7 +93,7 @@ internal sealed class BadgeForm : Form
 
     void Redraw()
     {
-        float s = DeviceDpi / 96f;
+        float s = DeviceDpi / 96f * Theme.TextScale;
         _image?.Dispose();
         _image = Render(_content!, s);
         int shadow = ShadowSize(s);

@@ -6,8 +6,6 @@ namespace ChildLock;
 /// <summary>Asks for the unlock word before Settings, pausing or exiting, when that protection is on.</summary>
 internal sealed class WordPromptForm : Form
 {
-    static readonly Font HeadingFont = new((SystemFonts.MessageBoxFont ?? SystemFonts.DefaultFont).FontFamily, 12f, FontStyle.Bold);
-
     readonly string _word;
     readonly TextBox _input = new() { UseSystemPasswordChar = true, MaxLength = UnlockWord.MaxLength + 16 };
     // Always laid out (empty until a wrong try) so the window doesn't jump when it appears.
@@ -27,18 +25,18 @@ internal sealed class WordPromptForm : Form
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         AutoScaleMode = AutoScaleMode.Dpi;
-        Padding = new Padding(LogicalToDeviceUnits(20));
+        Padding = new Padding(this.Px(20));
         TopMost = true;
         BackColor = Theme.Window;
         ForeColor = Theme.Text;
         Font = Theme.Body;
 
-        int textWidth = LogicalToDeviceUnits(300);
-        _icon.Image = IconFactory.Draw(LogicalToDeviceUnits(40), locked: true);
-        _icon.Margin = new Padding(0, 2, LogicalToDeviceUnits(16), 0);
+        int textWidth = this.Px(300);
+        _icon.Image = IconFactory.Draw(this.Px(40), locked: true);
+        _icon.Margin = new Padding(0, 2, this.Px(16), 0);
         _input.Width = textWidth;
-        _input.Margin = new Padding(0, LogicalToDeviceUnits(14), 0, 0);
-        _error.Margin = new Padding(0, LogicalToDeviceUnits(6), 0, 0);
+        _input.Margin = new Padding(0, this.Px(14), 0, 0);
+        _error.Margin = new Padding(0, this.Px(6), 0, 0);
         _error.MaximumSize = new Size(textWidth, 0);
 
         var ok = new RoundButton("OK", primary: true);
@@ -54,21 +52,21 @@ internal sealed class WordPromptForm : Form
             AutoSize = true,
             WrapContents = false,
             Anchor = AnchorStyles.Right,
-            Margin = new Padding(0, LogicalToDeviceUnits(10), 0, 0),
+            Margin = new Padding(0, this.Px(10), 0, 0),
         };
-        cancel.Margin = new Padding(LogicalToDeviceUnits(8), 0, 0, 0);
+        cancel.Margin = new Padding(this.Px(8), 0, 0, 0);
         ok.Margin = Padding.Empty;
         buttons.Controls.Add(cancel);
         buttons.Controls.Add(ok);
 
-        var heading = new Label { Text = "Enter the unlock word", AutoSize = true, Font = HeadingFont, Margin = Padding.Empty };
+        var heading = new Label { Text = "Enter the unlock word", AutoSize = true, Font = Theme.Prompt, Margin = Padding.Empty };
         var body = new Label
         {
             Text = $"Type the unlock word to {action}.",
             AutoSize = true,
             ForeColor = Theme.DimText,
             MaximumSize = new Size(textWidth, 0),
-            Margin = new Padding(0, LogicalToDeviceUnits(4), 0, 0),
+            Margin = new Padding(0, this.Px(4), 0, 0),
         };
 
         var grid = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
@@ -102,6 +100,7 @@ internal sealed class WordPromptForm : Form
         _input.SelectAll();
         _input.Focus();
         _error.Text = "That's not the unlock word. Try again.";
+        this.Announce(_error.Text);
     }
 
     protected override void Dispose(bool disposing)

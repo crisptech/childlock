@@ -287,24 +287,29 @@ public sealed partial class LockIntegrationTests(ITestOutputHelper output)
         using var app = new AppHarness(countdownSeconds: 0);
         probe.Preflight();
 
-        (int touch, int pen) = (pointer.TapWithTouch(), pointer.TapWithPen());
-        output.WriteLine($"before the lock, of 1 each: touch={touch} pen={pen}");
+        (int touch, int pen) = pointer.ProveTapsArrive();
+        output.WriteLine($"before the lock, arrived: touch={touch} pen={pen}");
         Assert.Equal((1, 1), (touch, pen));
 
         Inject.Chord(AppHarness.HotkeyVks);
         app.WaitFor("state=Locked reason=Hotkey");
         Thread.Sleep(200);
         probe.Reset();
-        (touch, pen) = (pointer.TapWithTouch(), pointer.TapWithPen());
-        output.WriteLine($"locked, leaked: touch={touch} pen={pen} mouse={probe.Mouse}");
+        (touch, pen) = (0, 0);
+        for (int i = 0; i < 3; i++)
+        {
+            touch += pointer.TapWithTouch();
+            pen += pointer.TapWithPen();
+        }
+        output.WriteLine($"locked, leaked of 3 each: touch={touch} pen={pen} mouse={probe.Mouse}");
         Inject.Type("unlock"); // before the asserts, so a failure doesn't leave the lock on longer than needed
         app.WaitFor("state=Unlocked reason=UnlockWord");
         Assert.Equal((0, 0), (touch, pen));
         Assert.Equal(0, probe.Mouse);
 
         Thread.Sleep(300);
-        (touch, pen) = (pointer.TapWithTouch(), pointer.TapWithPen());
-        output.WriteLine($"after the unlock, of 1 each: touch={touch} pen={pen}");
+        (touch, pen) = pointer.ProveTapsArrive();
+        output.WriteLine($"after the unlock, arrived: touch={touch} pen={pen}");
         Assert.Equal((1, 1), (touch, pen));
     }
 
@@ -319,7 +324,7 @@ public sealed partial class LockIntegrationTests(ITestOutputHelper output)
         Inject.Chord(AppHarness.HotkeyVks);
         app.WaitFor("state=Locked reason=Hotkey mode=KeyboardOnly");
         Thread.Sleep(200);
-        (int touch, int pen) = (pointer.TapWithTouch(), pointer.TapWithPen());
+        (int touch, int pen) = pointer.ProveTapsArrive();
         Inject.Type("unlock");
         app.WaitFor("state=Unlocked reason=UnlockWord");
         Assert.Equal((1, 1), (touch, pen));

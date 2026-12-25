@@ -15,7 +15,7 @@ internal sealed class ToggleSwitch : CheckBox
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.ResizeRedraw, true);
         AutoSize = false;
-        Size = new Size(LogicalToDeviceUnits(40), LogicalToDeviceUnits(20));
+        Size = new Size(this.Px(40), this.Px(20));
         Cursor = Cursors.Hand;
     }
 
@@ -59,7 +59,7 @@ internal sealed class ToggleSwitch : CheckBox
         g.PixelOffsetMode = PixelOffsetMode.Half;
 
         var track = new RectangleF(1, 1, Width - 2, Height - 2);
-        float knob = track.Height - (Checked ? 6 : 8) * DeviceDpi / 96f + (_hover ? 1 : 0);
+        float knob = track.Height - this.Px(Checked ? 6 : 8) + (_hover ? 1 : 0);
         float inset = (track.Height - knob) / 2;
         using var path = Theme.RoundedRect(track, track.Height / 2);
         if (Checked)

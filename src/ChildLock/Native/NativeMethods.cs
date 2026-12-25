@@ -22,6 +22,9 @@ internal static class NativeMethods
     public const int WM_XBUTTONUP = 0x020C;
     public const int WM_MOUSEHWHEEL = 0x020E;
 
+    public const int WM_SETTINGCHANGE = 0x001A;
+    public const int WM_DISPLAYCHANGE = 0x007E;
+    public const int SPI_SETWORKAREA = 0x002F;
     public const int WM_SETCURSOR = 0x0020;
     public const int WM_MOUSEACTIVATE = 0x0021;
     public const int WM_POINTERUPDATE = 0x0245;
@@ -200,6 +203,11 @@ internal static class NativeMethods
     [DllImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static extern bool DeleteObject(nint ho);
+
+    public const nint DPI_AWARENESS_CONTEXT_SYSTEM_AWARE = -2;
+
+    [DllImport("user32.dll")]
+    public static extern nint SetThreadDpiAwarenessContext(nint dpiContext);
 
     public const uint MSGFLT_ALLOW = 1;
 
