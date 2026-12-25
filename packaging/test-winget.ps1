@@ -44,11 +44,10 @@ winget --version
 Winget 'validate' "validate --manifest `"$Manifest`" --disable-interactivity" 0, 0x8A150028
 Winget 'settings' 'settings --enable LocalManifestFiles'
 $install = "install --manifest `"$Manifest`" --silent --accept-package-agreements --accept-source-agreements --disable-interactivity"
-try { Winget 'install' $install } catch {
-    Write-Host "DIAG: $_, trying without zone checks"
-    $env:SEE_MASK_NOZONECHECKS = '1'
-    Winget 'install-nozone' $install
-}
+# From its own list, winget marks a download as trusted (it was scanned there). From local files it doesn't, and
+# SmartScreen would ask about the unsigned setup with nobody here to answer.
+$env:SEE_MASK_NOZONECHECKS = '1'
+Winget 'install' $install
 
 $installed = (Get-Item $exe).VersionInfo.ProductVersion
 if ($installed -ne $version) { throw "Installed $installed, expected $version" }
