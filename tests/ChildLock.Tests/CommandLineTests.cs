@@ -17,7 +17,7 @@ public class CommandLineTests
         var result = ParseClean();
         Assert.Null(result.SettingsPath);
         Assert.Equal(ThemeChoice.System, result.Theme);
-        Assert.False(result.Diag || result.NoElevate || result.Uninstall || result.Help);
+        Assert.False(result.Diag || result.NoElevate || result.Uninstall || result.Quiet || result.Quit || result.Help);
         Assert.Empty(result.PassThrough);
     }
 
@@ -47,9 +47,23 @@ public class CommandLineTests
     public void Recognizes_help(string option) => Assert.True(ParseClean(option).Help);
 
     [Fact]
+    public void Reads_what_the_installer_uses()
+    {
+        Assert.True(ParseClean("--quit").Quit);
+        var uninstall = ParseClean("--quiet", "--uninstall");
+        Assert.True(uninstall.Uninstall && uninstall.Quiet);
+        // A restarted copy must never close or uninstall anything by itself.
+        Assert.Empty(ParseClean("--quit", "--uninstall", "--quiet").PassThrough);
+    }
+
+    [Fact]
+    public void Quiet_alone_is_a_mistake() =>
+        Assert.Equal(["--quiet only works together with --uninstall."], Parse("--quiet").Errors);
+
+    [Fact]
     public void Help_lists_every_documented_option()
     {
-        foreach (string option in new[] { "--settings", "--diag", "--theme", "--no-elevate", "--uninstall", "--help" })
+        foreach (string option in new[] { "--settings", "--diag", "--theme", "--no-elevate", "--quit", "--uninstall", "--quiet", "--help" })
             Assert.Contains(option, CommandLine.HelpText);
     }
 

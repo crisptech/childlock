@@ -24,9 +24,17 @@ internal sealed class TrayIcon : IDisposable
     readonly Thread _worker;
     readonly Lock _gate = new();
     readonly string? _appIcon;
+    readonly bool _ownShortcut = !HasInstalledShortcut;
     Rgba? _icon;
     string? _tooltip;
     bool _flushQueued;
+
+    /// <summary>
+    /// The installer adds a Start menu shortcut for everyone that carries <see cref="AppId"/>. With it there,
+    /// ChildLock needs none of its own.
+    /// </summary>
+    public static bool HasInstalledShortcut =>
+        File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), AppName + ".lnk"));
 
     static TrayIcon() => Tray.Log += (message, e) => Diag.Log("tray: " + message + (e is null ? "" : " " + e.Message));
 
@@ -40,6 +48,7 @@ internal sealed class TrayIcon : IDisposable
             AppId = iconFolder is null ? AppId : null,
             AppName = AppName,
             AppIcon = _appIcon = IconFactory.AppIconPath(iconFolder),
+            AppShortcut = _ownShortcut,
             Theme = theme,
         };
         _tray.Start();
@@ -52,9 +61,12 @@ internal sealed class TrayIcon : IDisposable
 
     void MoveRegistration()
     {
-        if (!ToastRegistration.Unregister(LegacyAppId)) return;
-        ToastRegistration.Register(AppId, AppName, _appIcon);
-        Diag.Log("toast registration moved to " + AppId);
+        bool moved = ToastRegistration.Unregister(LegacyAppId);
+        // Registering without a shortcut also removes the one made before ChildLock was installed.
+        bool second = !_ownShortcut && ToastRegistration.Info(AppId)?.ContainsKey("Shortcut") == true;
+        if (!moved && !second) return;
+        ToastRegistration.Register(AppId, AppName, _appIcon, _ownShortcut);
+        Diag.Log($"toast registration updated moved={moved} own_shortcut={_ownShortcut}");
     }
 
     public void Update(Rgba? icon = null, string? tooltip = null)

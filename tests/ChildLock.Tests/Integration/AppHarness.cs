@@ -108,6 +108,22 @@ internal sealed class AppHarness : IDisposable
         return new StreamReader(stream).ReadToEnd();
     }
 
+    /// <summary>Runs a second ChildLock.exe with --quit against this copy and returns its exit code.</summary>
+    public int Quit()
+    {
+        var info = new ProcessStartInfo(ExePath) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (string arg in new[] { "--settings", Path.Combine(_dir, "settings.json"), "--quit" }) info.ArgumentList.Add(arg);
+        using var process = Process.Start(info)!;
+        if (!process.WaitForExit(15_000))
+        {
+            process.Kill();
+            throw new TimeoutException("--quit didn't finish");
+        }
+        return process.ExitCode;
+    }
+
+    public bool HasExited => _process.HasExited;
+
     public long WorkingSetBytes
     {
         get

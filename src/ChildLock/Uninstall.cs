@@ -6,6 +6,7 @@ namespace ChildLock;
 /// <summary>
 /// <c>ChildLock.exe --uninstall</c>: removes what ChildLock added to Windows (the sign-in entry, the toast
 /// registration with its Start menu shortcut, the cached icon) and offers to delete the settings.
+/// The uninstaller adds <c>--quiet</c>: no windows, and the settings stay.
 /// </summary>
 internal static class Uninstall
 {
@@ -13,7 +14,7 @@ internal static class Uninstall
     {
         if (Program.IsRunning(options.MutexName) || (!options.CustomSettingsPath && Program.IsRunning(AppOptions.LegacyMutexName)))
         {
-            MessageForm.Show("Uninstall ChildLock", "ChildLock is still running. Click the padlock, choose Exit, then run the uninstall again.");
+            if (!options.Quiet) MessageForm.Show("Uninstall ChildLock", "ChildLock is still running. Click the padlock, choose Exit, then run the uninstall again.");
             return 1;
         }
 
@@ -30,6 +31,8 @@ internal static class Uninstall
         }
         TryDeleteDirectory(IconFactory.LocalDataDirectory, problems);
 
+        if (options.Quiet) return problems.Count == 0 ? 0 : 1;
+
         string settingsDir = Path.GetDirectoryName(options.SettingsPath)!;
         if (Directory.Exists(settingsDir) &&
             MessageForm.Show("Uninstall ChildLock", $"Also delete your ChildLock settings?\n\n{settingsDir}", accept: "Delete them", cancel: "Keep them"))
@@ -39,7 +42,9 @@ internal static class Uninstall
         }
 
         string message = problems.Count == 0
-            ? "ChildLock no longer starts at sign-in and its Start menu entry is gone. You can delete ChildLock.exe now."
+            ? TrayIcon.HasInstalledShortcut
+                ? "ChildLock no longer starts at sign-in. To remove the program itself, uninstall ChildLock in Windows Settings, under Apps."
+                : "ChildLock no longer starts at sign-in and its Start menu entry is gone. You can delete ChildLock.exe now."
             : "Mostly done, but:\n\n" + string.Join("\n", problems);
         MessageForm.Show("Uninstall ChildLock", message);
         return problems.Count == 0 ? 0 : 1;

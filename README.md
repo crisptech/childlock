@@ -48,12 +48,28 @@ Made for:
 
 ## Install
 
-1. Download `ChildLock.exe` from the [latest release](https://github.com/crisptech/childlock/releases/latest) and put it in a folder of its own. `C:\Program Files\ChildLock` is the safest place: ChildLock normally runs with admin rights, and there no other program can swap the exe without your OK. (In a folder you make directly under `C:\`, any signed-in user can change files.)
-2. Run it and click **Yes** at the Windows admin prompt. With admin rights ChildLock can also block input aimed at admin windows such as Task Manager; without them, Windows would let keys through to those windows. If you click **No**, ChildLock still runs (and stops asking); you can turn admin rights back on in Settings.
+1. Get it from the [latest release](https://github.com/crisptech/childlock/releases/latest), in one of two ways:
+   - **Installer:** download and run `ChildLock-Setup.exe`. It puts ChildLock in `C:\Program Files\ChildLock` and adds it to the Start menu and to **Settings > Apps**.
+   - **Portable:** download `ChildLock.exe` and put it in a folder of its own. `C:\Program Files\ChildLock` is the safest place: ChildLock normally runs with admin rights, and there no other program can swap the exe without your OK. (In a folder you make directly under `C:\`, any signed-in user can change files.)
+2. Start ChildLock and click **Yes** at the Windows admin prompt. With admin rights ChildLock can also block input aimed at admin windows such as Task Manager; without them, Windows would let keys through to those windows. If you click **No**, ChildLock still runs (and stops asking); you can turn admin rights back on in Settings.
 3. A padlock appears in the notification area. On Windows 11 new icons start hidden behind the **^** arrow; drag it onto the taskbar to keep it visible.
 4. Optional: open **Settings** and turn on **Start at sign-in**. With admin rights this creates a Task Scheduler task, so it starts with admin rights at sign-in without asking every time. Without admin rights it uses the normal per-user startup entry instead.
 
-ChildLock shows its notifications as Windows toasts, some with buttons such as **Open Settings**. For Windows to show them under ChildLock's name, it adds a "ChildLock" shortcut to your Start menu the first time it shows one. `ChildLock.exe --uninstall` removes it again.
+ChildLock shows its notifications as Windows toasts, some with buttons such as **Open Settings**. For Windows to show them under ChildLock's name, the portable version adds a "ChildLock" shortcut to your Start menu the first time it shows one. `ChildLock.exe --uninstall` removes it again.
+
+### If Windows warns about the download
+
+The files aren't signed with a paid certificate, so Windows may say that it protected your PC or that the publisher is unknown. To check that you have the real file, compare its SHA-256 with the one in the release notes:
+
+```powershell
+Get-FileHash .\ChildLock-Setup.exe
+```
+
+If they match, choose **More info**, then **Run anyway**. If they don't, delete the file.
+
+### Updating
+
+Run the new `ChildLock-Setup.exe`; it closes the running copy (unless it is locked), and your settings stay. For the portable version, exit ChildLock and replace `ChildLock.exe`. If you used the portable version in `C:\Program Files\ChildLock`, the installer simply takes over from there.
 
 ## Using it
 
@@ -164,12 +180,17 @@ None are needed for normal use.
 | `--diag` | Write a diagnostics log (`diag.log`, next to the settings file) with lock events and input-hook timing |
 | `--theme light\|dark\|system` | Force the settings window and tray menu theme instead of following Windows |
 | `--no-elevate` | Don't ask for admin rights this time |
+| `--quit` | Close the running ChildLock, without asking for the unlock word. Refused while it is locked or counting down. The exit code is 0 if it closed or wasn't running, otherwise 1. If ChildLock runs with admin rights, this needs them too |
 | `--help` | Show the list of options (also `-h` and `/?`) |
-| `--uninstall` | Remove the sign-in entry, the Start menu shortcut and toast registration, and optionally your settings. Exit ChildLock first |
+| `--uninstall` | Remove the sign-in entry, the Start menu shortcut and toast registration, and optionally your settings. Exit ChildLock first. With `--quiet` it asks nothing and keeps your settings |
 
 If an option is mistyped or misses its value, ChildLock says what is wrong and doesn't start.
 
 ## Uninstall
+
+If you used the installer, remove ChildLock in **Settings > Apps**. Your settings stay in `%APPDATA%\ChildLock`; delete that folder if you don't want them.
+
+For the portable version:
 
 1. Exit ChildLock (click the padlock, **Exit**).
 2. Run `ChildLock.exe --uninstall`. It removes the sign-in entry, the Start menu shortcut ChildLock made for its notifications and its cached icon, and asks whether to delete your settings too. (If the sign-in task was created with admin rights, removing it needs them as well; ChildLock tells you.)
@@ -191,7 +212,9 @@ In an existing clone, run `git submodule update --init` first.
 
 Debug builds run as the normal user, so development needs no admin prompt. Release builds ask for admin rights at start. Override either way with `-p:ChildLockElevate=true` or `false`.
 
-Every push is built and unit-tested on Windows by GitHub Actions. Pushing a tag such as `v0.5.0` (matching `<Version>` in `Directory.Build.props`) publishes `ChildLock.exe` as a GitHub release with the matching CHANGELOG section as its notes.
+Every push is built and unit-tested on Windows by GitHub Actions. Pushing a tag such as `v0.6.0` (matching `<Version>` in `Directory.Build.props`) publishes `ChildLock.exe` and `ChildLock-Setup.exe` as a GitHub release with the matching CHANGELOG section as its notes.
+
+The installer is built with [Inno Setup](https://jrsoftware.org/isinfo.php) 6 from `installer/ChildLock.iss`, after the publish step above. GitHub Actions also installs, updates and uninstalls it on a throwaway machine (`installer/test-install.ps1`, which refuses to run anywhere else).
 
 The pictures in this README come from the app's own drawing code: `ChildLock.exe --export-shots <folder>` writes the badge, cleaning screen and icon images, and `--preview settings` (or `prompt`) opens just that window with default settings.
 

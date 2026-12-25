@@ -81,6 +81,7 @@ internal sealed class TrayContext : ApplicationContext
         _hotkeyWindow = new HotkeyWindow(options.MutexName);
         _hotkeyWindow.Pressed += () => _machine.HotkeyPressed(_settings.CountdownSeconds, _settings.DefaultLockMode);
         _hotkeyWindow.ShowSettingsRequested += OpenSettings;
+        _hotkeyWindow.QuitRequested = AcceptQuit;
         _countdownTimer.Tick += (_, _) => _machine.Tick();
         _watchdogTimer.Tick += (_, _) => Watchdog();
         _idleTimer.Tick += (_, _) => CheckIdle();
@@ -380,6 +381,18 @@ internal sealed class TrayContext : ApplicationContext
         {
             _prompting = false;
         }
+    }
+
+    /// <summary>
+    /// ChildLock.exe --quit, which the installer uses. A lock or countdown is never dropped for it. The unlock word
+    /// isn't asked: only a program with at least the same rights gets here, and that could end the process anyway.
+    /// </summary>
+    bool AcceptQuit()
+    {
+        bool accept = _machine.State == LockState.Unlocked && !_prompting;
+        Diag.Log($"quit requested accepted={accept}");
+        if (accept) Post(() => { if (_machine.State == LockState.Unlocked) ExitThread(); });
+        return accept;
     }
 
     void OpenSettings()

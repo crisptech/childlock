@@ -107,6 +107,32 @@ public sealed partial class LockIntegrationTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Quit_is_refused_until_unlocked()
+    {
+        using var probe = new InputProbe();
+        using var app = new AppHarness(countdownSeconds: 2);
+        probe.Preflight();
+
+        Inject.Chord(AppHarness.HotkeyVks);
+        app.WaitFor("state=CountingDown reason=Hotkey");
+        Assert.Equal(1, app.Quit());
+        app.WaitFor("state=Locked");
+        Assert.Equal(1, app.Quit());
+        Assert.False(app.HasExited);
+
+        probe.Reset();
+        Inject.Tap(HarmlessKeys[0]);
+        Thread.Sleep(100);
+        Assert.Equal(0, probe.Keys); // still locked
+
+        Inject.Type("unlock");
+        app.WaitFor("state=Unlocked reason=UnlockWord");
+        Assert.Equal(0, app.Quit());
+        Assert.True(app.HasExited);
+        Assert.Equal(0, app.Quit()); // nothing running is fine too
+    }
+
+    [Fact]
     public void Escape_cancels_the_countdown_and_is_swallowed()
     {
         using var probe = new InputProbe();

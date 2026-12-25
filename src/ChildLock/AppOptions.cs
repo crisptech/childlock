@@ -28,6 +28,12 @@ internal sealed record AppOptions
     /// <summary>Remove everything ChildLock added to Windows, then exit.</summary>
     public bool Uninstall { get; init; }
 
+    /// <summary>With <see cref="Uninstall"/>: no windows, and the settings stay. For the installer.</summary>
+    public bool Quiet { get; init; }
+
+    /// <summary>Close the running copy, then exit. Shows no windows, so installers can use it.</summary>
+    public bool Quit { get; init; }
+
     /// <summary>Wait for this process to exit first (a restart with admin rights replacing the old copy).</summary>
     public int? ReplacePid { get; init; }
 
@@ -58,6 +64,8 @@ internal sealed record AppOptions
             },
             NoElevate = line.NoElevate,
             Uninstall = line.Uninstall,
+            Quiet = line.Quiet,
+            Quit = line.Quit,
             ReplacePid = line.ReplacePid,
             PassThrough = line.PassThrough,
         };

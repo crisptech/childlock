@@ -4,6 +4,11 @@ All notable changes to ChildLock are listed here. Versions follow [Semantic Vers
 
 ## Unreleased
 
+- New: an installer, `ChildLock-Setup.exe`. It always uses `C:\Program Files\ChildLock`, where no other program can swap the exe that starts with admin rights, and adds ChildLock to the Start menu and to **Settings > Apps**. The portable `ChildLock.exe` is still there and works as before.
+- New: `--quit` closes the running ChildLock, for updates and scripts. It is refused while ChildLock is locked or counting down, and a program without admin rights can't use it on a copy that has them.
+- New: `--uninstall --quiet` cleans up without questions and keeps your settings.
+- New: the release notes list the SHA-256 of each file, and the README explains the Windows warning about unsigned downloads.
+
 ## 0.5.0 - 2026-12-24
 
 - New: ChildLock can tell you when a newer version is out. **Check for updates** in the tray menu asks GitHub right away; the setting of the same name does it once a day and shows a notice once per version. The setting is off by default, and with it off ChildLock makes no connections at all (watched for 42 seconds after start: 0, against 1 with it on). It never downloads or installs anything itself.

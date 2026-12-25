@@ -18,6 +18,8 @@ public sealed record CommandLine
     public ThemeChoice Theme { get; private set; }
     public bool NoElevate { get; private set; }
     public bool Uninstall { get; private set; }
+    public bool Quiet { get; private set; }
+    public bool Quit { get; private set; }
     public bool Help { get; private set; }
 
     // Internal options: a restart with admin rights, and dev-time pictures. Not in the help text.
@@ -45,8 +47,11 @@ public sealed record CommandLine
             Write diag.log next to the settings file.
         --no-elevate
             Don't ask for admin rights this time.
+        --quit
+            Close the running ChildLock. Refused while locked.
         --uninstall
             Remove what ChildLock added to Windows.
+            Add --quiet for no questions; your settings stay.
         --help
             Show this list.
 
@@ -96,6 +101,12 @@ public sealed record CommandLine
                 case "--uninstall":
                     result.Uninstall = true;
                     break;
+                case "--quiet":
+                    result.Quiet = true;
+                    break;
+                case "--quit":
+                    result.Quit = true;
+                    break;
                 case "--help" or "-h" or "-?" or "/?":
                     result.Help = true;
                     break;
@@ -137,6 +148,7 @@ public sealed record CommandLine
             }
         }
 
+        if (result.Quiet && !result.Uninstall) errors.Add("--quiet only works together with --uninstall.");
         result.PassThrough = passThrough;
         result.Errors = errors;
         return result;

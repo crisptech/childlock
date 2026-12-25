@@ -32,8 +32,20 @@ jobs:
       - name: Publish
         run: dotnet publish src/ChildLock -c Release -o publish
 
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp installer\ChildLock.iss
+          exit $LASTEXITCODE
+
+      - name: Install, update and uninstall it on this throwaway machine
+        shell: pwsh
+        run: ./installer/test-install.ps1
+
       - uses: actions/upload-artifact@v7
         with:
           name: ChildLock
-          path: publish/ChildLock.exe
+          path: |
+            publish/ChildLock.exe
+            publish/ChildLock-Setup.exe
           if-no-files-found: error

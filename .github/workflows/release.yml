@@ -1,7 +1,7 @@
 name: Release
 
-# Push a tag such as v0.5.0 to build ChildLock.exe and publish it as a GitHub release,
-# with the matching CHANGELOG.md section as the release notes.
+# Push a tag such as v0.6.0 to build ChildLock.exe and its installer and publish both as a GitHub release,
+# with the matching CHANGELOG.md section and the files' SHA-256 values as the release notes.
 on:
   push:
     tags: ["v*"]
@@ -33,6 +33,16 @@ jobs:
       - name: Publish
         run: dotnet publish src/ChildLock -c Release -o publish
 
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp installer\ChildLock.iss
+          exit $LASTEXITCODE
+
+      - name: Install, update and uninstall it on this throwaway machine
+        shell: pwsh
+        run: ./installer/test-install.ps1
+
       - name: Release notes from CHANGELOG.md
         shell: pwsh
         run: |
@@ -44,9 +54,10 @@ jobs:
             if ($_ -match '^## ') { $done = $true }
             if (-not $done) { $_ }
           }
-          ($notes -join "`n").Trim() | Set-Content -Encoding utf8 notes.md
+          $hashes = "ChildLock-Setup.exe", "ChildLock.exe" | ForEach-Object { "$((Get-FileHash "publish/$_").Hash)  $_" }
+          (($notes -join "`n").Trim() + "`n`nSHA-256:`n``````text`n" + ($hashes -join "`n") + "`n``````") | Set-Content -Encoding utf8 notes.md
 
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" publish/ChildLock.exe --title "ChildLock ${{ github.ref_name }}" --notes-file notes.md
+        run: gh release create "${{ github.ref_name }}" publish/ChildLock-Setup.exe publish/ChildLock.exe --title "ChildLock ${{ github.ref_name }}" --notes-file notes.md

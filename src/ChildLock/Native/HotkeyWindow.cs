@@ -11,14 +11,21 @@ internal sealed class HotkeyWindow : NativeWindow, IDisposable
 {
     const int HotkeyId = 1;
     static readonly int ShowSettingsMessage = RegisterWindowMessage("CrispTech.ChildLock.ShowSettings");
+    static readonly int QuitMessage = RegisterWindowMessage("CrispTech.ChildLock.Quit");
+    const int QuitAccepted = 1;
+    const int QuitRefused = 2;
     bool _registered;
 
     public event Action? Pressed;
     public event Action? ShowSettingsRequested;
 
+    /// <summary>Another copy asks this one to close. Returns false to refuse; must answer at once.</summary>
+    public Func<bool>? QuitRequested;
+
     public HotkeyWindow(string instanceName)
     {
         CreateHandle(new CreateParams { Caption = Title(instanceName) });
+        // Not QuitMessage: Windows then keeps normal programs from closing a copy that has admin rights.
         ChangeWindowMessageFilterEx(Handle, ShowSettingsMessage, MSGFLT_ALLOW, 0);
     }
 
@@ -29,6 +36,19 @@ internal sealed class HotkeyWindow : NativeWindow, IDisposable
     {
         nint window = FindWindow(null, Title(instanceName));
         return window != 0 && PostMessage(window, ShowSettingsMessage, 0, 0);
+    }
+
+    /// <summary>
+    /// Asks the running instance to close. Returns its process id once it agreed, 0 if none was found, and
+    /// null if it said no, is too old to know the question, or has more rights than this process.
+    /// </summary>
+    public static int? AskToQuit(string instanceName)
+    {
+        nint window = FindWindow(null, Title(instanceName));
+        if (window == 0) return 0;
+        GetWindowThreadProcessId(window, out int processId);
+        bool answered = SendMessageTimeout(window, QuitMessage, 0, 0, SMTO_ABORTIFHUNG, 5000, out nint answer) != 0;
+        return answered && answer == QuitAccepted ? processId : null;
     }
 
     /// <summary>Registers the hotkey, replacing any previous one. False if another app owns it.</summary>
@@ -52,6 +72,11 @@ internal sealed class HotkeyWindow : NativeWindow, IDisposable
             Pressed?.Invoke();
         else if (m.Msg == ShowSettingsMessage)
             ShowSettingsRequested?.Invoke();
+        else if (m.Msg == QuitMessage)
+        {
+            m.Result = QuitRequested?.Invoke() == true ? QuitAccepted : QuitRefused;
+            return;
+        }
         base.WndProc(ref m);
     }
 

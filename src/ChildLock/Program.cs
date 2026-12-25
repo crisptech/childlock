@@ -12,6 +12,7 @@ internal static class Program
         var line = CommandLine.Parse(args);
         if (line.Help || line.Errors.Count > 0) return ShowHelp(line);
         var options = AppOptions.From(line);
+        if (options.Quit) return Quit(options);
         if (line.TextSize is { } textSize) Theme.OverrideTextSize(textSize);
 
         if (options.ExportIconPath is { } iconPath)
@@ -107,6 +108,14 @@ internal static class Program
         }
     }
 
+    /// <summary>0: closed, or nothing was running. 1: still running.</summary>
+    static int Quit(AppOptions options)
+    {
+        if (Native.HotkeyWindow.AskToQuit(options.MutexName) is not { } pid) return 1;
+        if (pid != 0 && !WaitForExit(pid)) return 1;
+        return IsRunning(options.MutexName) || (!options.CustomSettingsPath && IsRunning(AppOptions.LegacyMutexName)) ? 1 : 0;
+    }
+
     static int SignalRunningInstance(AppOptions options)
     {
         // Launching it again opens Settings in the copy that's already running.
@@ -128,20 +137,16 @@ internal static class Program
         }
     }
 
-    static void WaitForExit(int pid)
+    static bool WaitForExit(int pid)
     {
         try
         {
             using var process = Process.GetProcessById(pid);
-            process.WaitForExit(TimeSpan.FromSeconds(10));
+            return process.WaitForExit(TimeSpan.FromSeconds(10));
         }
-        catch (ArgumentException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         {
-            // Already gone.
-        }
-        catch (InvalidOperationException)
-        {
-            // Already gone.
+            return true; // already gone
         }
     }
 }
