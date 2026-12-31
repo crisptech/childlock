@@ -18,7 +18,7 @@ internal sealed class TrayContext : ApplicationContext
     const int HeldKeyWaitMs = 10_000; // longest the hooks stay after an unlock, waiting for held keys to come up
 
     /// <summary>What the tray menu shows; read on the tray's own thread, so it is replaced, never changed.</summary>
-    sealed record MenuState(LockState State, bool Paused, string? Accelerator, string? NewVersion, bool LocksAll);
+    sealed record MenuState(LockState State, bool Paused, string? Accelerator, string? NewVersion, bool LocksAll, bool AutoLock);
 
     readonly AppOptions _options;
     readonly SynchronizationContext _ui;
@@ -42,7 +42,9 @@ internal sealed class TrayContext : ApplicationContext
 
     Settings _settings;
     SettingsForm? _settingsForm;
-    volatile MenuState _menu = new(LockState.Unlocked, false, null, null, true);
+    TrayPanel? _panel;
+    long _panelClosed;
+    volatile MenuState _menu = new(LockState.Unlocked, false, null, null, true, false);
     bool _hotkeyRegistered;
     bool _idleFired;
     bool _wasLocked;
@@ -94,7 +96,7 @@ internal sealed class TrayContext : ApplicationContext
         RegisterHotkey();
         _menu = SnapshotMenu();
         // A copy run with its own settings file keeps its toast icon beside that file, never in the real folder.
-        _tray = new TrayIcon(_readyIcon, TooltipText(), BuildMenu(), MenuThemeFor(options.Theme),
+        _tray = new TrayIcon(_readyIcon, TooltipText(), BuildMenu(), MenuThemeFor(options.Theme), icon => Post(() => TogglePanel(icon)),
             options.CustomSettingsPath ? Path.GetDirectoryName(options.SettingsPath) : null);
         ApplyIdleTimer();
         ApplyUpdateTimer();
@@ -141,7 +143,8 @@ internal sealed class TrayContext : ApplicationContext
         switch (state)
         {
             case LockState.CountingDown:
-                _settingsForm?.Close();
+                _settingsForm?.Dismiss();
+                _panel?.Close();
                 if (!TryInstallHooks()) return;
                 _badges.ShowCountdown(_machine.SecondsLeft);
                 _countdownTimer.Start();
@@ -150,7 +153,8 @@ internal sealed class TrayContext : ApplicationContext
 
             case LockState.Locked:
                 _countdownTimer.Stop();
-                _settingsForm?.Close();
+                _settingsForm?.Dismiss();
+                _panel?.Close();
                 if (!TryInstallHooks()) return;
                 _hooks.Stats.Reset();
                 SystemState.KeepAwake(true);
@@ -330,7 +334,7 @@ internal sealed class TrayContext : ApplicationContext
             _idleFired = false;
             return;
         }
-        if (_idleFired || _machine.State != LockState.Unlocked || _settingsForm is not null || _prompting) return;
+        if (_idleFired || _machine.State != LockState.Unlocked || _prompting) return;
         _idleFired = true;
         _machine.IdleElapsed(_settings.CountdownSeconds, _settings.DefaultLockMode);
     }
@@ -362,6 +366,7 @@ internal sealed class TrayContext : ApplicationContext
         _machine.Paused = pause;
         if (pause) _hotkeyWindow.Unregister();
         else RegisterHotkey();
+        _settingsForm?.Sync();
         UpdateTray();
     }
 
@@ -405,49 +410,62 @@ internal sealed class TrayContext : ApplicationContext
         }
         if (!Authorized("open Settings") || _settingsForm is not null) return;
 
-        // Free the hotkey while the window is open, so you can press it in the hotkey box.
-        _hotkeyWindow.Unregister();
-        bool startAtLogin = StartupTask.RegisteredCommand() is not null;
+        if (!_hotkeyRegistered) RegisterHotkey(); // the other app may be gone by now
         using var scale = FixedScale.Begin();
-        _settingsForm = new SettingsForm(_settings, startAtLogin, choice => ApplySettings(choice, startAtLogin));
+        _settingsForm = new SettingsForm(new SettingsHost(this));
         _settingsForm.FormClosed += (_, _) =>
         {
             _settingsForm?.Dispose();
             _settingsForm = null;
             if (_exiting) return;
-            RegisterHotkey();
+            RegisterHotkey(); // in case it closed while recording a new one
             UpdateTray();
         };
         _settingsForm.Show();
         _settingsForm.Activate();
     }
 
-    string? ApplySettings(SettingsChoice choice, bool wasStartAtLogin)
+    /// <summary>Applies one change from the settings window, right away, and redoes only what it touches.</summary>
+    string? ApplySettings(Settings settings)
     {
-        var settings = choice.Settings;
-        if (!_machine.Paused)
-        {
-            // Test the new hotkey now so the settings window can say if another app owns it.
-            if (!_hotkeyWindow.Register(settings.ParsedHotkey))
-                return $"{settings.LockHotkey} is already used by another app. Pick a different hotkey.";
-            _hotkeyWindow.Unregister();
-        }
+        settings = settings.Normalize();
+        var change = SettingsChange.Between(_settings, settings);
+        if (!change.Any) return null;
+        // Test a new hotkey first, so the window can say if another app owns it.
+        if (change.Hotkey && !_machine.Paused && !_hotkeyWindow.Register(settings.ParsedHotkey))
+            return $"{settings.LockHotkey} is already used by another app. Try other keys.";
 
-        if (choice.StartAtLogin != wasStartAtLogin)
-        {
-            string? error = choice.StartAtLogin ? StartupTask.Enable(Environment.ProcessPath!) : StartupTask.Disable();
-            if (error is not null) return error;
-        }
-
-        bool adminTurnedOn = settings.RunAsAdmin && !_settings.RunAsAdmin;
-        bool updatesChanged = settings.CheckForUpdates != _settings.CheckForUpdates;
-        // An update check may have finished while the window was open.
-        SaveSettings(settings with { NotifiedVersion = _settings.NotifiedVersion });
+        SaveSettings(settings);
         ApplyGateSettings();
-        ApplyIdleTimer();
-        if (updatesChanged) ApplyUpdateTimer();
-        if (adminTurnedOn && !Elevation.IsElevated) Post(RestartElevated);
+        if (change.Hotkey) RegisterHotkey();
+        if (change.AutoLock) ApplyIdleTimer();
+        if (change.Updates) ApplyUpdateTimer();
+        if (change.AdminTurnedOn && !Elevation.IsElevated) Post(RestartElevated);
+        UpdateTray();
         return null;
+    }
+
+    sealed class SettingsHost(TrayContext app) : ISettingsHost
+    {
+        public Settings Settings => app._settings;
+        public bool StartAtLogin { get; private set; } = StartupTask.RegisteredCommand() is not null;
+        public string? Change(Func<Settings, Settings> change) => app.ApplySettings(change(app._settings));
+
+        public string? SetStartAtLogin(bool on)
+        {
+            string? problem = on ? StartupTask.Enable(Environment.ProcessPath!) : StartupTask.Disable();
+            if (problem is null) StartAtLogin = on;
+            return problem;
+        }
+
+        public string? HotkeyProblem => app._machine.Paused ? "Paused. Turn the hotkey back on from the padlock."
+            : app._hotkeyRegistered ? null : "Another app already uses these keys, so they don't lock. Click them to pick others.";
+
+        public void RecordingHotkey(bool on)
+        {
+            if (on) app._hotkeyWindow.Unregister();
+            else app.RegisterHotkey();
+        }
     }
 
     /// <summary>Starts an elevated copy that takes over from this one. Windows shows its admin prompt.</summary>
@@ -469,6 +487,7 @@ internal sealed class TrayContext : ApplicationContext
                 break;
             case RelaunchResult.Declined:
                 SaveSettings(_settings with { RunAsAdmin = false });
+                _settingsForm?.Sync();
                 break;
             case RelaunchResult.Failed:
                 _tray.Notify("Couldn't restart with admin rights", "ChildLock keeps running without them.");
@@ -605,7 +624,7 @@ internal sealed class TrayContext : ApplicationContext
             new Item("Cleaning mode", () => Post(() => Lock(LockMode.Cleaning))) { EnabledWhen = Unlocked },
             Item.Separator,
             new Item("Settings...", () => Post(OpenSettings)) { EnabledWhen = Unlocked },
-            new Item("Pause hotkey", () => Post(TogglePause)) { CheckedWhen = () => _menu.Paused, EnabledWhen = Unlocked },
+            new Item(() => _menu.AutoLock ? "Pause hotkey and auto-lock" : "Pause hotkey", () => Post(TogglePause)) { CheckedWhen = () => _menu.Paused, EnabledWhen = Unlocked },
             new Item(() => _menu.NewVersion is { } version ? $"Get ChildLock {version}" : "Check for updates", () => Post(() =>
             {
                 if (_newVersion is null) CheckForUpdate(asked: true);
@@ -618,9 +637,47 @@ internal sealed class TrayContext : ApplicationContext
             })) { EnabledWhen = Unlocked });
     }
 
+    /// <summary>A left click on the padlock. The right click opens the full menu.</summary>
+    void TogglePanel(Rectangle? icon)
+    {
+        if (_panel is { } open)
+        {
+            open.Close();
+            return;
+        }
+        // The click that closes an open panel is also a click on the padlock; it must not open it again.
+        if (Environment.TickCount64 - _panelClosed < 300 || _machine.State != LockState.Unlocked || _prompting) return;
+        using (FixedScale.Begin()) _panel = new TrayPanel(new PanelHost(this));
+        _panel.FormClosed += (_, _) =>
+        {
+            _panel?.Dispose();
+            _panel = null;
+            _panelClosed = Environment.TickCount64;
+        };
+        _panel.OpenAt(icon);
+    }
+
+    sealed class PanelHost(TrayContext app) : IPanelHost
+    {
+        public string? Hotkey => app._hotkeyRegistered ? app._settings.LockHotkey : null;
+        public LockMode DefaultMode => app._settings.DefaultLockMode;
+        public bool Paused => app._machine.Paused;
+        public bool AutoLock => app._settings.IdleLockMinutes > 0;
+        public string? NewVersion => app._newVersion;
+        public void Lock(LockMode mode) => app.Lock(mode);
+        public void TogglePause() => app.TogglePause();
+        public void OpenSettings() => app.OpenSettings();
+        public void GetNewVersion() => OpenDownloadPage();
+
+        public void Exit()
+        {
+            if (app.Authorized("exit ChildLock") && app._machine.State == LockState.Unlocked) app.ExitThread();
+        }
+    }
+
     MenuState SnapshotMenu() =>
         new(_machine.State, _machine.Paused, _hotkeyRegistered ? "\t" + _settings.LockHotkey : null, _newVersion,
-            _settings.DefaultLockMode == LockMode.Full);
+            _settings.DefaultLockMode == LockMode.Full, _settings.IdleLockMinutes > 0);
 
     static MenuTheme MenuThemeFor(SystemColorMode mode) => mode switch
     {
@@ -645,10 +702,10 @@ internal sealed class TrayContext : ApplicationContext
             _ => "ready",
         };
         string lockLine = _machine.Paused ? "Lock from this menu"
-            : _hotkeyRegistered || _settingsForm is not null ? $"Lock: {_settings.LockHotkey}"
+            : _hotkeyRegistered ? $"Lock: {_settings.LockHotkey}"
             : "Lock hotkey unavailable";
         string text = $"ChildLock: {status}\n{lockLine}";
-        return _settings.ShowWordInTooltip ? text + $"\nUnlock word: {_settings.UnlockWord}" : text;
+        return _settings.WordInTooltip ? text + $"\nUnlock word: {_settings.UnlockWord}" : text;
     }
 
     void UpdateTray()
@@ -673,7 +730,8 @@ internal sealed class TrayContext : ApplicationContext
         _releaseTimer.Dispose();
         _updateTimer.Dispose();
         _hotkeyWindow.Dispose();
-        _settingsForm?.Close();
+        _settingsForm?.Dismiss();
+        _panel?.Close();
         _badges.Dispose();
         _cleaning.Dispose();
         _touchShield.Dispose();

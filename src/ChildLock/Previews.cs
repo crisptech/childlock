@@ -1,5 +1,6 @@
 using System.Drawing.Imaging;
 using ChildLock.Core;
+using ChildLock.Ui;
 
 namespace ChildLock;
 
@@ -16,7 +17,7 @@ internal static class Previews
 
         (string Name, BadgeContent Content)[] badges =
         [
-            ("badge-countdown", BadgeSet.Countdown(3)),
+            ("badge-countdown", BadgeSet.Countdown(2, 3)),
             ("badge-locked", BadgeSet.Locked(LockMode.Full)),
             ("badge-dots", BadgeSet.Locked(LockMode.Full) with { Dots = 3 }),
             ("badge-wayout", BadgeSet.Locked(LockMode.Full, wayOut: true)),
@@ -55,11 +56,46 @@ internal static class Previews
         }
     }
 
-    /// <summary>One of the app's windows on its own, with default settings: "settings" or "prompt".</summary>
+    /// <summary>One of the app's windows on its own, with default settings: "settings", "prompt", "message" or "panel".</summary>
     public static Form? Window(string name) => name switch
     {
-        "settings" => new SettingsForm(new Settings(), startAtLogin: false, _ => null),
+        "settings" => new SettingsForm(new PreviewHost()),
         "prompt" => new WordPromptForm(UnlockWord.Default, "open Settings"),
+        "message" => MessageForm.Sample(),
+        "panel" => new TrayPanel(new PreviewHost()) { StartPosition = FormStartPosition.CenterScreen, StaysOpen = true },
         _ => null,
     };
+
+    /// <summary>Remembers changes only until the window closes.</summary>
+    sealed class PreviewHost : ISettingsHost, IPanelHost
+    {
+        public Settings Settings { get; private set; } = new();
+        public bool StartAtLogin { get; private set; }
+
+        public string? Change(Func<Settings, Settings> change)
+        {
+            Settings = change(Settings).Normalize();
+            return null;
+        }
+
+        public string? SetStartAtLogin(bool on)
+        {
+            StartAtLogin = on;
+            return null;
+        }
+
+        public string? HotkeyProblem => null;
+        public void RecordingHotkey(bool on) { }
+
+        public string? Hotkey => Paused ? null : Settings.LockHotkey;
+        public LockMode DefaultMode => Settings.DefaultLockMode;
+        public bool Paused { get; private set; }
+        public bool AutoLock => Settings.IdleLockMinutes > 0;
+        public string? NewVersion => null;
+        public void Lock(LockMode mode) { }
+        public void TogglePause() => Paused = !Paused;
+        public void OpenSettings() { }
+        public void GetNewVersion() { }
+        public void Exit() { }
+    }
 }

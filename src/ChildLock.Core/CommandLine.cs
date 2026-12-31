@@ -42,7 +42,7 @@ public sealed record CommandLine
         --settings <path>
             Use a different settings file. Each one gets its own instance.
         --theme light|dark|system
-            Settings window and tray menu theme.
+            Theme of ChildLock's windows and menu.
         --diag
             Write diag.log next to the settings file.
         --no-elevate
@@ -131,7 +131,7 @@ public sealed record CommandLine
                     result.ExportShotsPath = Value("a folder path");
                     break;
                 case "--preview":
-                    result.Preview = Value("settings or prompt")?.ToLowerInvariant();
+                    result.Preview = Value("settings, prompt, message or panel")?.ToLowerInvariant();
                     break;
                 default:
                     errors.Add($"Unknown option: {option}");

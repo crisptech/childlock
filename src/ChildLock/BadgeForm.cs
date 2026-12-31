@@ -1,6 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Drawing.Text;
+using ChildLock.Core;
 using ChildLock.Ui;
 using static ChildLock.Native.NativeMethods;
 
@@ -8,8 +9,11 @@ namespace ChildLock;
 
 /// <summary>What one badge shows.</summary>
 /// <param name="Dots">Filled dots under the title, one per character of the word typed so far.</param>
-/// <param name="Progress">0 to 1 for a bar along the bottom, 0 for none.</param>
-internal sealed record BadgeContent(string Title, string Subtitle, BadgeStyle Style, int Dots = 0, double Progress = 0);
+/// <param name="Progress">0 to 1: the bar along the bottom while holding, or what is left of the countdown's ring.</param>
+/// <param name="Seconds">The number inside the countdown's ring.</param>
+/// <param name="Mode">What is locked; a keyboard or mouse shows when it is only that one.</param>
+internal sealed record BadgeContent(
+    string Title, string Subtitle, BadgeStyle Style, int Dots = 0, double Progress = 0, int Seconds = 0, LockMode Mode = LockMode.Full);
 
 internal enum BadgeStyle
 {
@@ -25,7 +29,6 @@ internal enum BadgeStyle
 /// </summary>
 internal sealed class BadgeForm : Form
 {
-    const string TimerGlyph = ""; // Segoe MDL2 Assets, which ships with Windows 10 and 11
     const int MaxDots = 12;
     const int FadeInMs = 150;
     const int FadeOutMs = 200;
@@ -209,7 +212,7 @@ internal sealed class BadgeForm : Form
         g.Clear(Color.Transparent);
 
         var pill = new RectangleF(shadow, shadow, width, height);
-        float radius = 10 * s;
+        float radius = Theme.TileRadius * s;
 
         // Soft shadow: faint layers that add up toward the pill, shifted down a little.
         using (var layer = new SolidBrush(Color.FromArgb(3, 0, 0, 0)))
@@ -235,7 +238,7 @@ internal sealed class BadgeForm : Form
             using var fill = new SolidBrush(Color.FromArgb(232, 30, 30, 30));
             g.FillPath(fill, shape);
 
-            if (content.Progress > 0)
+            if (content.Style == BadgeStyle.Holding)
             {
                 var state = g.Save();
                 g.SetClip(shape);
@@ -253,10 +256,18 @@ internal sealed class BadgeForm : Form
         var iconBox = new RectangleF(pill.X + pad, pill.Y + (pill.Height - icon) / 2, icon, icon);
         if (content.Style == BadgeStyle.Countdown)
         {
-            using var glyphFont = new Font("Segoe MDL2 Assets", 18.5f * s, FontStyle.Regular, GraphicsUnit.Pixel);
-            using var brush = new SolidBrush(accent);
-            using var center = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-            g.DrawString(TimerGlyph, glyphFont, brush, iconBox, center);
+            var ring = RectangleF.Inflate(iconBox, -1.25f * s, -1.25f * s);
+            using var track = new Pen(Color.FromArgb(70, accent), 2.5f * s);
+            using var left = new Pen(accent, 2.5f * s) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            g.DrawEllipse(track, ring);
+            g.DrawArc(left, ring, -90, (float)(360 * Math.Clamp(content.Progress, 0, 1)));
+            using var digits = new Font("Segoe UI Semibold", (content.Seconds > 9 ? 10f : 12f) * s, FontStyle.Regular, GraphicsUnit.Pixel);
+            using var center = new StringFormat(StringFormat.GenericTypographic) { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString(content.Seconds.ToString(), digits, Brushes.White, iconBox, center);
+        }
+        else if (content.Style == BadgeStyle.Locked && content.Mode is LockMode.KeyboardOnly or LockMode.MouseOnly)
+        {
+            Glyphs.Draw(g, content.Mode == LockMode.KeyboardOnly ? Glyphs.Keyboard : Glyphs.Mouse, iconBox, accent);
         }
         else
         {

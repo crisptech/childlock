@@ -2,6 +2,22 @@
 
 All notable changes to ChildLock are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## 0.7.0 - 2026-12-31
+
+- New look for every ChildLock window: rounded tiles in the style of the Locked badge, in dark and light.
+- New: Settings starts with what people change most (unlock word, hotkey, what to lock, countdown, start at sign-in), without scrolling. Everything else is behind **More options**.
+- New: a left click on the padlock opens a small panel with **Lock now**, **Keyboard**, **Mouse**, **Cleaning**, **Pause hotkey**, Settings and Exit. A right click still opens the full menu.
+- Changed: every change in Settings counts right away, so Save and Cancel are gone. A new unlock word counts when you finish it; Esc keeps the old one, and a half-typed word is never used.
+- Changed: the unlock word shows as dots in Settings until you click the eye.
+- Changed: the lock hotkey and auto-lock now also work while Settings is open. The hotkey only pauses while you record a new one.
+- Changed: a hotkey that another app uses, or a word that can't be typed while locked, is refused right where you enter it.
+- Changed: turning on **Run as administrator** asks before ChildLock restarts.
+- Changed: numbers say what they mean ("Off", "2 minutes") and have plus and minus buttons. You can still type them.
+- Changed: the countdown badge has a ring that empties, and a keyboard-only or mouse-only lock shows a keyboard or a mouse.
+- Changed: Settings says so when the lock hotkey doesn't work, because another app took it or because it is paused, and that a mouse-only lock ends with the hotkey instead of the word.
+- Fixed: with **Ask for the word** on, pointing at the padlock still showed the unlock word. It is now left out.
+- Faster: Settings opens in about half the time (447 instead of 942 ms, including starting ChildLock).
+
 ## 0.6.0 - 2026-12-25
 
 - New: an installer, `ChildLock-Setup.exe`. It always uses `C:\Program Files\ChildLock`, where no other program can swap the exe that starts with admin rights, and adds ChildLock to the Start menu and to **Settings > Apps**. The portable `ChildLock.exe` is still there and works as before.

@@ -38,8 +38,9 @@ internal sealed class TrayIcon : IDisposable
 
     static TrayIcon() => Tray.Log += (message, e) => Diag.Log("tray: " + message + (e is null ? "" : " " + e.Message));
 
+    /// <param name="clicked">A left click, with the icon's place on the screen if Windows tells. Runs on the tray thread.</param>
     /// <param name="iconFolder">Where the toast icon file is kept; null for the usual place.</param>
-    public TrayIcon(Rgba icon, string tooltip, Menu menu, MenuTheme theme, string? iconFolder = null)
+    public TrayIcon(Rgba icon, string tooltip, Menu menu, MenuTheme theme, Action<Rectangle?> clicked, string? iconFolder = null)
     {
         _tray = new Tray(icon, Clip(tooltip), menu)
         {
@@ -50,6 +51,7 @@ internal sealed class TrayIcon : IDisposable
             AppIcon = _appIcon = IconFactory.AppIconPath(iconFolder),
             AppShortcut = _ownShortcut,
             Theme = theme,
+            OnClick = tray => clicked(tray.IconRect() is { } r ? Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom) : null),
         };
         _tray.Start();
         _worker = new Thread(Work) { IsBackground = true, Name = "childlock-tray" };

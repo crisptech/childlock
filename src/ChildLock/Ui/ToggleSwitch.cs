@@ -15,7 +15,7 @@ internal sealed class ToggleSwitch : CheckBox
         SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
                  ControlStyles.ResizeRedraw, true);
         AutoSize = false;
-        Size = new Size(this.Px(40), this.Px(20));
+        Size = new Size(this.Px(46), this.Px(26)); // 40 x 20, with room for the focus ring around it
         Cursor = Cursors.Hand;
     }
 
@@ -54,11 +54,11 @@ internal sealed class ToggleSwitch : CheckBox
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
-        g.Clear(Parent?.BackColor ?? Theme.Card);
+        g.Clear(Parent?.BackColor ?? Theme.Tile);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.PixelOffsetMode = PixelOffsetMode.Half;
 
-        var track = new RectangleF(1, 1, Width - 2, Height - 2);
+        var track = RectangleF.Inflate(ClientRectangle, -this.Px(3), -this.Px(3));
         float knob = track.Height - this.Px(Checked ? 6 : 8) + (_hover ? 1 : 0);
         float inset = (track.Height - knob) / 2;
         using var path = Theme.RoundedRect(track, track.Height / 2);
@@ -78,10 +78,6 @@ internal sealed class ToggleSwitch : CheckBox
         }
 
         if (Focused && ShowFocusCues)
-        {
-            using var ring = new Pen(Theme.Text, 1f) { DashStyle = DashStyle.Dot };
-            using var outline = Theme.RoundedRect(new RectangleF(0, 0, Width - 1, Height - 1), Height / 2f);
-            g.DrawPath(ring, outline);
-        }
+            Theme.DrawFocus(g, ClientRectangle, Height / 2f, this.Px(2));
     }
 }

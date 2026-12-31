@@ -210,4 +210,12 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(LockMode.Full, new Settings { DefaultLockMode = (LockMode)42 }.Normalize().DefaultLockMode);
         Assert.Equal(0, new Settings { CleaningAutoEndSeconds = -1 }.Normalize().CleaningAutoEndSeconds);
     }
+
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)] // or pointing at the padlock would answer the question
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]
+    public void The_tooltip_never_gives_away_a_word_that_is_asked_for(bool show, bool ask, bool expected) =>
+        Assert.Equal(expected, new Settings { ShowWordInTooltip = show, RequireWordForSettings = ask }.WordInTooltip);
 }

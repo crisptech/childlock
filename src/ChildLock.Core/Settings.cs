@@ -30,6 +30,10 @@ public sealed record Settings
 
     public bool ShowWordInTooltip { get; init; } = true;
 
+    /// <summary>The tooltip would give the word away to whoever is asked for it.</summary>
+    [JsonIgnore]
+    public bool WordInTooltip => ShowWordInTooltip && !RequireWordForSettings;
+
     /// <summary>Show the "Locked" badge. The countdown badge always shows.</summary>
     public bool ShowBadge { get; init; } = true;
 

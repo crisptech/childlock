@@ -15,9 +15,12 @@ internal sealed class AppHarness : IDisposable
     readonly Process _process;
     int _readOffset;
 
+    public string SettingsPath => Path.Combine(_dir, "settings.json");
+    public int ProcessId => _process.Id;
+
     public string LogPath => Path.Combine(_dir, "diag.log");
 
-    public AppHarness(int countdownSeconds, string unlockWord = "unlock", string lockMode = "full", int holdSeconds = 3, string hotkey = Hotkey, string? theme = null)
+    public AppHarness(int countdownSeconds, string unlockWord = "unlock", string lockMode = "full", int holdSeconds = 3, string hotkey = Hotkey, string? theme = null, Settings? settings = null, bool locks = true)
     {
         Directory.CreateDirectory(_dir);
         File.WriteAllText(Path.Combine(_dir, "settings.json"), $$"""
@@ -32,6 +35,7 @@ internal sealed class AppHarness : IDisposable
               "firstRunDone": true
             }
             """);
+        if (settings is not null) SettingsStore.Save(SettingsPath, settings);
 
         // Redirected so the app doesn't inherit (and hold open) the test runner's output pipes.
         var info = new ProcessStartInfo(ExePath)
@@ -57,7 +61,7 @@ internal sealed class AppHarness : IDisposable
             if (!started.Contains("registered=True"))
                 throw new InvalidOperationException("ChildLock could not register the test hotkey: " + started);
             // The app compiles its hook code shortly after start. Real locks come later than that, so test the same state.
-            WaitFor("hook code compiled");
+            if (locks) WaitFor("hook code compiled");
         }
         catch
         {
@@ -114,15 +118,20 @@ internal sealed class AppHarness : IDisposable
     }
 
     /// <summary>Runs a second ChildLock.exe with --quit against this copy and returns its exit code.</summary>
-    public int Quit()
+    public int Quit() => RunSecondCopy("--quit");
+
+    /// <summary>Starting ChildLock again opens Settings in the copy that is already running.</summary>
+    public void OpenSettings() => RunSecondCopy("--no-elevate");
+
+    int RunSecondCopy(string option)
     {
         var info = new ProcessStartInfo(ExePath) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (string arg in new[] { "--settings", Path.Combine(_dir, "settings.json"), "--quit" }) info.ArgumentList.Add(arg);
+        foreach (string arg in new[] { "--settings", SettingsPath, option }) info.ArgumentList.Add(arg);
         using var process = Process.Start(info)!;
         if (!process.WaitForExit(15_000))
         {
             process.Kill();
-            throw new TimeoutException("--quit didn't finish");
+            throw new TimeoutException($"{option} didn't finish");
         }
         return process.ExitCode;
     }

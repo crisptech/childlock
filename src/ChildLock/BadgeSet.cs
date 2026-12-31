@@ -7,12 +7,14 @@ internal sealed class BadgeSet : IDisposable
 {
     readonly List<BadgeForm> _badges = [];
     BadgeContent? _base;     // countdown or "Locked"; null when no badge should show
+    int _countdownFrom;
     int _dots;
     double _hold;
     bool _holding;
 
-    public static BadgeContent Countdown(int seconds) =>
-        new($"Locking in {seconds}...", "Press Esc to cancel", BadgeStyle.Countdown);
+    /// <param name="from">Where the countdown started, for the ring that empties.</param>
+    public static BadgeContent Countdown(int seconds, int from) =>
+        new($"Locking in {seconds}...", "Press Esc to cancel", BadgeStyle.Countdown, Progress: (double)seconds / from, Seconds: seconds);
 
     /// <param name="wayOut">Also say how anyone can unlock.</param>
     public static BadgeContent Locked(LockMode mode, bool wayOut = false) => new(mode switch
@@ -20,14 +22,17 @@ internal sealed class BadgeSet : IDisposable
         LockMode.KeyboardOnly => "Keyboard locked",
         LockMode.MouseOnly => "Mouse locked",
         _ => "Locked",
-    }, wayOut ? "Ctrl+Alt+Del unlocks" : "", BadgeStyle.Locked);
+    }, wayOut ? "Ctrl+Alt+Del unlocks" : "", BadgeStyle.Locked, Mode: mode);
 
     public static BadgeContent Holding(double progress) =>
         new("Keep holding to unlock...", "", BadgeStyle.Holding, Progress: Math.Max(0.02, progress));
 
     public void ShowCountdown(int seconds)
     {
-        _base = Countdown(seconds);
+        // A countdown only goes down, so a higher number is a new one.
+        bool running = _base?.Style == BadgeStyle.Countdown && seconds <= _base.Seconds;
+        if (!running) _countdownFrom = seconds;
+        _base = Countdown(seconds, _countdownFrom);
         _dots = 0;
         _holding = false;
         Render();

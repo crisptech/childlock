@@ -1,87 +1,50 @@
-using System.Drawing.Drawing2D;
-
 namespace ChildLock.Ui;
 
-/// <summary>A rounded button: filled with the accent color when it is the main action, quiet otherwise.</summary>
-internal sealed class RoundButton : Button
+/// <summary>A rounded text button: filled with the accent color when it is the main action, plain otherwise.</summary>
+internal sealed class RoundButton : PaintedButton
 {
     readonly bool _primary;
-    bool _hover;
-    bool _down;
+    readonly string? _glyph;
+    readonly bool _quiet;
 
-    public RoundButton(string text, bool primary = false)
+    /// <param name="glyph">A small picture after the text.</param>
+    /// <param name="quiet">Only text until the mouse is on it, for something that is rarely wanted.</param>
+    public RoundButton(string text, bool primary = false, string? glyph = null, bool quiet = false)
     {
+        _quiet = quiet;
         _primary = primary;
-        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
-                 ControlStyles.ResizeRedraw, true);
-        // Flat keeps the drawing ours; in dark mode Windows draws standard buttons itself.
-        FlatStyle = FlatStyle.Flat;
-        FlatAppearance.BorderSize = 0;
+        _glyph = glyph;
         Text = text;
-        Font = Theme.Body;
-        AutoSize = false;
-        int width = Math.Max(this.Px(96), TextRenderer.MeasureText(text, Font).Width + this.Px(32));
-        Size = new Size(width, this.Px(32));
+        int width = TextRenderer.MeasureText(text, Font).Width + this.Px(glyph is null ? 32 : 52);
+        Size = new Size(Math.Max(this.Px(96), width), this.Px(36));
     }
 
-    protected override void OnMouseEnter(EventArgs e)
+    protected override void Draw(Graphics g, Color behind)
     {
-        base.OnMouseEnter(e);
-        _hover = true;
-        Invalidate();
-    }
+        bool plain = _quiet && !Hover && !Down;
+        var fill = plain ? behind : Theme.Blend(_primary ? Theme.Accent : Theme.Button, behind, Press);
+        var text = !Enabled || plain ? Theme.DimText : _primary ? Theme.OnAccent : Theme.ButtonText;
+        var shape = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
 
-    protected override void OnMouseLeave(EventArgs e)
-    {
-        base.OnMouseLeave(e);
-        _hover = _down = false;
-        Invalidate();
-    }
-
-    protected override void OnMouseDown(MouseEventArgs mevent)
-    {
-        base.OnMouseDown(mevent);
-        _down = true;
-        Invalidate();
-    }
-
-    protected override void OnMouseUp(MouseEventArgs mevent)
-    {
-        base.OnMouseUp(mevent);
-        _down = false;
-        Invalidate();
-    }
-
-    protected override void OnPaint(PaintEventArgs pevent)
-    {
-        var g = pevent.Graphics;
-        g.Clear(Parent?.BackColor ?? Theme.Window);
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.PixelOffsetMode = PixelOffsetMode.Half;
-
-        // Toward the window color when hovered or pressed, which reads right in both light and dark.
-        float press = _down ? 0.2f : _hover ? 0.1f : 0;
-        var fill = _primary ? Theme.Accent : Theme.Button;
-        fill = Blend(fill, Theme.Window, press);
-        var text = !Enabled ? Theme.DimText : _primary ? Theme.OnAccent : Theme.ButtonText;
-
-        using var path = Theme.RoundedRect(new RectangleF(0.5f, 0.5f, Width - 1, Height - 1), this.Px(5));
+        using var path = Theme.RoundedRect(shape, this.Px(10));
         using (var brush = new SolidBrush(fill)) g.FillPath(brush, path);
-        if (!_primary)
+        if (!_primary && !plain)
         {
             using var edge = new Pen(Theme.ButtonBorder);
             g.DrawPath(edge, path);
         }
-        if (Focused && ShowFocusCues)
+        // On the accent color itself the ring has to be the other one.
+        if (ShowsFocus)
+            Theme.DrawFocus(g, RectangleF.Inflate(shape, _primary ? -this.Px(2) : 0, _primary ? -this.Px(2) : 0), this.Px(_primary ? 8 : 10), this.Px(2), _primary ? Theme.OnAccent : null);
+
+        var label = ClientRectangle;
+        if (_glyph is not null)
         {
-            using var ring = new Pen(_primary ? Theme.OnAccent : Theme.ButtonText, 1f) { DashStyle = DashStyle.Dot };
-            using var inner = Theme.RoundedRect(new RectangleF(3.5f, 3.5f, Width - 7, Height - 7), this.Px(3));
-            g.DrawPath(ring, inner);
+            label.Width -= this.Px(20);
+            float size = this.Px(11);
+            Glyphs.Draw(g, _glyph, new RectangleF(Width - this.Px(16) - size, (Height - size) / 2f, size, size), text);
         }
-        TextRenderer.DrawText(g, Text, Font, ClientRectangle, text, fill,
+        TextRenderer.DrawText(g, Text, Font, label, text, fill,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
     }
-
-    static Color Blend(Color a, Color b, float t) => Color.FromArgb(
-        (int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
 }
