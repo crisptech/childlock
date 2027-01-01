@@ -97,6 +97,26 @@ Check 'ChildLock runs again as a new process' (WaitUntil { (Running).Count -eq 1
 Check 'the sign-in task was used' ((Get-Content (Join-Path $env:RUNNER_TEMP 'setup.log') -Raw) -match 'schtasks\.exe /Run .* -> 0')
 Check 'still one entry in Windows Settings' (@(Entry).Count -eq 1)
 
+Write-Host '--- update from the published 0.6.0, the way someone does it by hand'
+$old = Join-Path $env:RUNNER_TEMP 'ChildLock-Setup-0.6.0.exe'
+Invoke-WebRequest 'https://github.com/crisptech/childlock/releases/download/v0.6.0/ChildLock-Setup.exe' -OutFile $old
+Check 'the download is the published one' ((Get-FileHash $old).Hash -eq 'AD576856A695991A323EF4E2542475EB9B26BDD39F5A66D79B4EAF4879063ACC')
+Start-Process $exe -ArgumentList '--quit' -Wait
+$p = Start-Process $old -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait
+Check '0.6.0 is installed' ($p.ExitCode -eq 0 -and (Get-Item $exe).VersionInfo.ProductVersion.Trim() -eq '0.6.0')
+Start-ScheduledTask -TaskPath '\CrispTech\' -TaskName 'ChildLock'
+Check '0.6.0 runs' (WaitUntil { (Running).Count -eq 1 })
+Start-Sleep -Seconds 5
+$before = (Running)[0].Id
+$start = Get-Date
+$p = Start-Process $Setup -ArgumentList '/SILENT', '/NORESTART' -PassThru
+Check 'the update finishes' ($p.WaitForExit(60000) -and $p.ExitCode -eq 0) "exit code $($p.ExitCode)"
+Check 'the new version is installed' ((Get-FileHash $exe).Hash -eq (Get-FileHash $Portable).Hash)
+Check 'ChildLock runs again after an update from 0.6.0' (WaitUntil { (Running).Count -eq 1 -and (Running)[0].Id -ne $before })
+$log = Get-ChildItem $env:TEMP -Filter 'Setup Log*.txt' | Where-Object LastWriteTime -ge $start | Sort-Object LastWriteTime | Select-Object -Last 1
+Check 'the setup left a log' $log
+if ($log) { Get-Content $log.FullName | Select-String '--quit|schtasks' | ForEach-Object { Write-Host "      $_" } }
+
 Write-Host '--- close it, then install without a running copy'
 $quit = Start-Process $exe -ArgumentList '--quit' -PassThru -Wait
 Check '--quit closes it' ($quit.ExitCode -eq 0 -and (Running).Count -eq 0) "exit code $($quit.ExitCode)"

@@ -34,6 +34,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 ; ChildLock is asked to close with --quit, which a lock refuses. Never force it.
 CloseApplications=no
+; Leaves "Setup Log ....txt" in the temp folder, the only trace of what an unattended update did.
+SetupLogging=yes
 RestartApplications=no
 SetupIconFile=..\src\ChildLock\Assets\childlock.ico
 UninstallDisplayIcon={app}\ChildLock.exe
